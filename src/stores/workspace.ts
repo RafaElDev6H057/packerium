@@ -2,6 +2,14 @@ import { defineStore } from 'pinia'
 import { computed, ref } from 'vue'
 
 import {
+  finalNameOf,
+  findNameCollisions,
+  nextAvailableBaseName,
+  splitFileName,
+  validateBaseName,
+  type BaseNameValidation,
+} from '@/services/naming'
+import {
   assignedCountsBySlot,
   createFileId,
   createObjectUrl,
@@ -30,6 +38,10 @@ export const useWorkspaceStore = defineStore('workspace', () => {
   )
   const unassigned = computed(() => unassignedWorkFiles(files.value))
   const assignedCounts = computed(() => assignedCountsBySlot(files.value))
+  const nameCollisions = computed(() => findNameCollisions(files.value))
+  const collidingFileIds = computed(
+    () => new Set(nameCollisions.value.flatMap((group) => group.fileIds)),
+  )
 
   /**
    * Agrega archivos al área de trabajo.
@@ -83,6 +95,83 @@ export const useWorkspaceStore = defineStore('workspace', () => {
     assignFile(id, null)
   }
 
+  /**
+   * Cambia la base del nombre final. La extensión no se toca.
+   *
+   * Devuelve el resultado de la validación; si no es válido, el archivo queda
+   * igual y la interfaz puede mostrar el mensaje.
+   */
+  function renameFile(id: string, baseName: string): BaseNameValidation {
+    const validation = validateBaseName(baseName)
+    if (!validation.ok) {
+      return validation
+    }
+
+    files.value = files.value.map((file) =>
+      file.id === id
+        ? {
+            ...file,
+            baseName: validation.base,
+            nameOrigin: 'manual',
+          }
+        : file,
+    )
+    return validation
+  }
+
+  /**
+   * Restaura la base del nombre original. La extensión actual se conserva
+   * (importante cuando el Hito 6 convierta una imagen a PDF).
+   */
+  function restoreOriginalName(id: string): void {
+    const target = files.value.find((file) => file.id === id)
+    if (!target) {
+      return
+    }
+
+    const { base } = splitFileName(target.originalName)
+
+    files.value = files.value.map((file) =>
+      file.id === id
+        ? {
+            ...file,
+            baseName: base,
+            nameOrigin: 'original',
+          }
+        : file,
+    )
+  }
+
+  /**
+   * Aplica el siguiente sufijo libre `(2)`, `(3)`… al archivo indicado.
+   * Solo cambia la base; el usuario decide cuándo usarlo.
+   */
+  function addSuffixToName(id: string): void {
+    const file = files.value.find((candidate) => candidate.id === id)
+    if (!file) {
+      return
+    }
+
+    const taken = files.value
+      .filter((candidate) => candidate.id !== id)
+      .map((candidate) => finalNameOf(candidate))
+    const baseName = nextAvailableBaseName(
+      file.baseName,
+      file.nameExtension,
+      taken,
+    )
+
+    files.value = files.value.map((candidate) =>
+      candidate.id === id
+        ? {
+            ...candidate,
+            baseName,
+            nameOrigin: 'manual',
+          }
+        : candidate,
+    )
+  }
+
   /** Reinicia el área de trabajo y libera todos los object URLs. */
   function reset(): void {
     for (const file of files.value) {
@@ -98,10 +187,15 @@ export const useWorkspaceStore = defineStore('workspace', () => {
     overAttachmentLimit,
     unassigned,
     assignedCounts,
+    nameCollisions,
+    collidingFileIds,
     addFiles,
     removeFile,
     assignFile,
     unassignFile,
+    renameFile,
+    restoreOriginalName,
+    addSuffixToName,
     reset,
   }
 })

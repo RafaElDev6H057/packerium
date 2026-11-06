@@ -225,6 +225,18 @@ code {
   font: inherit;
 }
 
+.text-input {
+  width: 100%;
+  min-width: 0;
+  min-height: 52px;
+  padding: 0 14px;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: var(--surface-muted);
+  color: var(--text);
+  font: inherit;
+}
+
 .hint {
   margin-top: 12px;
   color: var(--text-muted);
@@ -646,6 +658,145 @@ button.file-card__thumb {
   color: var(--warning-text);
   font-size: 0.8rem;
   line-height: 1.4;
+}
+
+.file-card__renamed {
+  color: var(--text-muted);
+  font-size: 0.78rem;
+  line-height: 1.4;
+  overflow-wrap: anywhere;
+}
+
+.file-card__renamed strong {
+  color: var(--text);
+}
+
+.file-card__collision {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 8px;
+  padding: 10px 12px;
+  border: 1px solid color-mix(in srgb, var(--warning-border) 70%, transparent);
+  border-radius: 10px;
+  background: var(--warning-bg);
+  color: var(--warning-text);
+  font-size: 0.8rem;
+  line-height: 1.4;
+}
+
+/* --- Renombrado (Hito 4) --- */
+
+.rename {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 12px;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: var(--surface);
+  scroll-margin-block: 32vh;
+}
+
+.rename__title {
+  font-size: 0.9rem;
+  font-weight: 700;
+}
+
+.rename__current {
+  color: var(--text-muted);
+  font-size: 0.78rem;
+  overflow-wrap: anywhere;
+}
+
+.rename__name-row {
+  display: flex;
+  align-items: stretch;
+  gap: 8px;
+}
+
+.rename__name-row .text-input {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.rename__extension {
+  display: flex;
+  flex: none;
+  align-items: center;
+  max-width: 45%;
+  padding: 0 12px;
+  overflow: hidden;
+  border: 1px dashed var(--border);
+  border-radius: 12px;
+  background: var(--surface-muted);
+  color: var(--text-muted);
+  font-size: 0.82rem;
+  font-weight: 650;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.rename__error {
+  padding: 8px 10px;
+  border: 1px solid var(--error-border);
+  border-radius: 10px;
+  background: var(--error-bg);
+  color: var(--error-text);
+  font-size: 0.8rem;
+  line-height: 1.4;
+}
+
+.rename__preview {
+  font-size: 0.85rem;
+  overflow-wrap: anywhere;
+}
+
+.rename__suggestions {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.chip {
+  min-height: 44px;
+  padding: 0 14px;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  background: var(--surface-muted);
+  color: var(--text);
+  font: inherit;
+  font-size: 0.82rem;
+  font-weight: 650;
+  cursor: pointer;
+}
+
+.chip--active {
+  border-color: var(--accent);
+  background: color-mix(in srgb, var(--accent) 12%, var(--surface));
+  color: var(--accent-strong);
+}
+
+.rename__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.rename__actions .button--primary {
+  flex: 1 1 100%;
+}
+
+.rename__actions .button--ghost {
+  flex: 1 1 0;
+  min-width: 0;
+  padding: 0 10px;
 }
 
 .file-card__actions {

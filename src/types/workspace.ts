@@ -11,14 +11,29 @@
 /** Tipo lógico detectado a partir del MIME y de la extensión. */
 export type WorkFileKind = 'image' | 'pdf' | 'xml' | 'other'
 
+/**
+ * Origen del nombre final.
+ *
+ * - `original`: se conserva el nombre con el que llegó el archivo.
+ * - `manual`: el usuario editó la base desde la tarjeta.
+ * - `auto`: reservado para nombres derivados automáticamente (Hito 9).
+ */
+export type WorkFileNameOrigin = 'original' | 'manual' | 'auto'
+
 /** Archivo cargado en el área de trabajo. */
 export interface WorkFile {
   /** Identificador estable durante la sesión. */
   id: string
   /** Archivo original del sistema. Se conserva intacto. */
   file: File
-  /** Nombre original tal como llegó (el Hito 4 agregará el renombrado). */
+  /** Nombre original tal como llegó. Nunca se modifica. */
   originalName: string
+  /** Base editable del nombre final (sin extensión). */
+  baseName: string
+  /** Extensión fija del nombre final, con punto incluido (`".pdf"`). */
+  nameExtension: string
+  /** Indica si el nombre final viene del original, de una edición manual o de una regla automática. */
+  nameOrigin: WorkFileNameOrigin
   /** Tipo MIME reportado por el navegador; puede venir vacío. */
   mimeType: string
   /** Tamaño en bytes. */

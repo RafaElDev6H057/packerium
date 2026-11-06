@@ -1,6 +1,8 @@
 import { createPinia, setActivePinia } from 'pinia'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
+import { finalNameOf } from '@/services/naming'
+
 import { useWorkspaceStore } from './workspace'
 
 /** Archivo ficticio (sin documentos reales). */
@@ -127,5 +129,92 @@ describe('useWorkspaceStore', () => {
     for (const url of urls) {
       expect(revoke).toHaveBeenCalledWith(url)
     }
+  })
+})
+
+describe('renombrado en el área de trabajo', () => {
+  it('inicia con el nombre original como base y extensión separada', () => {
+    const store = useWorkspaceStore()
+    store.addFiles([makeFile('remision.final.JPG', { type: 'image/jpeg' })])
+
+    const file = store.files[0]
+
+    expect(file).toMatchObject({
+      originalName: 'remision.final.JPG',
+      baseName: 'remision.final',
+      nameExtension: '.JPG',
+      nameOrigin: 'original',
+    })
+    expect(finalNameOf(file!)).toBe('remision.final.JPG')
+  })
+
+  it('renombra la base sin tocar la extensión ni el nombre original', () => {
+    const store = useWorkspaceStore()
+    store.addFiles([makeFile('foto.jpg', { type: 'image/jpeg' })])
+    const file = store.files[0]!
+
+    const result = store.renameFile(file.id, '  FIRMA   REM  ')
+
+    expect(result).toEqual({ ok: true, base: 'FIRMA REM', error: null })
+    expect(store.files[0]).toMatchObject({
+      originalName: 'foto.jpg',
+      baseName: 'FIRMA REM',
+      nameExtension: '.jpg',
+      nameOrigin: 'manual',
+    })
+    expect(finalNameOf(store.files[0]!)).toBe('FIRMA REM.jpg')
+    expect(store.files[0]!.originalName).toBe('foto.jpg')
+  })
+
+  it('ignora un renombrado inválido y conserva el nombre anterior', () => {
+    const store = useWorkspaceStore()
+    store.addFiles([makeFile('foto.jpg', { type: 'image/jpeg' })])
+    const file = store.files[0]!
+
+    const result = store.renameFile(file.id, 'foto/invalida')
+
+    expect(result.ok).toBe(false)
+    expect(store.files[0]).toMatchObject({
+      baseName: 'foto',
+      nameOrigin: 'original',
+    })
+  })
+
+  it('restaura la base original sin modificar originalName', () => {
+    const store = useWorkspaceStore()
+    store.addFiles([makeFile('OC-123.pdf', { type: 'application/pdf' })])
+    const file = store.files[0]!
+    store.renameFile(file.id, 'FIRMA OC')
+
+    store.restoreOriginalName(file.id)
+
+    expect(store.files[0]).toMatchObject({
+      originalName: 'OC-123.pdf',
+      baseName: 'OC-123',
+      nameExtension: '.pdf',
+      nameOrigin: 'original',
+    })
+  })
+
+  it('detecta colisiones sin distinguir mayúsculas y aplica el sufijo libre', () => {
+    const store = useWorkspaceStore()
+    store.addFiles([
+      makeFile('foto.jpg', { type: 'image/jpeg', size: 1 }),
+      makeFile('copia.jpg', { type: 'image/jpeg', size: 2 }),
+    ])
+    const [first, second] = store.files
+
+    store.renameFile(first!.id, 'FIRMA REM')
+    store.renameFile(second!.id, 'firma rem')
+
+    expect(store.nameCollisions).toHaveLength(1)
+    expect(store.collidingFileIds.has(first!.id)).toBe(true)
+    expect(store.collidingFileIds.has(second!.id)).toBe(true)
+
+    store.addSuffixToName(second!.id)
+
+    expect(finalNameOf(store.files[1]!)).toBe('firma rem (2).jpg')
+    expect(store.nameCollisions).toEqual([])
+    expect(store.collidingFileIds.size).toBe(0)
   })
 })

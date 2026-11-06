@@ -4,11 +4,14 @@ import { computed, ref, watch } from 'vue'
 import FileCard from '@/components/FileCard.vue'
 import FilePicker from '@/components/FilePicker.vue'
 import ImagePreview from '@/components/ImagePreview.vue'
+import { finalNameOf } from '@/services/naming'
 import { formatFileSize } from '@/services/workspace'
+import { useClientsStore } from '@/stores/clients'
 import { useSessionStore } from '@/stores/session'
 import { useWorkspaceStore } from '@/stores/workspace'
 import type { WorkFile } from '@/types/workspace'
 
+const clientsStore = useClientsStore()
 const session = useSessionStore()
 const workspace = useWorkspaceStore()
 
@@ -28,6 +31,22 @@ const pendingFiles = computed(() =>
     (file) => file.slotKey === null || !documentKeys.value.has(file.slotKey),
   ),
 )
+
+const renameSuggestions = computed(
+  () => clientsStore.config?.renameSuggestions ?? [],
+)
+
+const collisionSummary = computed(() =>
+  workspace.nameCollisions
+    .map((group) => {
+      const count = group.fileIds.length
+      const label = group.names[0] ?? group.key
+      return `«${label}» (${count} ${count === 1 ? 'archivo' : 'archivos'})`
+    })
+    .join(', '),
+)
+
+const collisionFileIds = computed(() => workspace.collidingFileIds)
 
 const duplicates = ref<string[]>([])
 const previewFile = ref<WorkFile | null>(null)
@@ -60,6 +79,18 @@ function handleAssign(id: string, slotKey: string | null): void {
   workspace.assignFile(id, slotKey)
 }
 
+function handleRename(id: string, baseName: string): void {
+  workspace.renameFile(id, baseName)
+}
+
+function handleRestoreName(id: string): void {
+  workspace.restoreOriginalName(id)
+}
+
+function handleAddSuffix(id: string): void {
+  workspace.addSuffixToName(id)
+}
+
 function handleRemove(id: string): void {
   const file = workspace.files.find((candidate) => candidate.id === id)
   if (!file) {
@@ -67,7 +98,7 @@ function handleRemove(id: string): void {
   }
 
   const confirmed = window.confirm(
-    `¿Quitar "${file.originalName}" del área de trabajo?`,
+    `¿Quitar "${finalNameOf(file)}" del área de trabajo?`,
   )
   if (!confirmed) {
     return
@@ -105,6 +136,18 @@ function dismissDuplicates(): void {
     </p>
 
     <div
+      v-if="workspace.nameCollisions.length"
+      class="workspace-warning"
+      role="status"
+    >
+      <p>
+        <strong>Hay nombres finales repetidos:</strong> {{ collisionSummary }}.
+        El ZIP todavía no se genera, pero conviene ajustarlos o usar «Agregar
+        sufijo (2)» en cada tarjeta.
+      </p>
+    </div>
+
+    <div
       v-if="duplicates.length"
       class="workspace-warning workspace-warning--dismissable"
       role="status"
@@ -133,9 +176,14 @@ function dismissDuplicates(): void {
           :key="file.id"
           :file="file"
           :documents="documents"
+          :rename-suggestions="renameSuggestions"
+          :has-name-collision="collisionFileIds.has(file.id)"
           @assign="handleAssign"
           @remove="handleRemove"
           @preview="previewFile = $event"
+          @rename="handleRename"
+          @restore-name="handleRestoreName"
+          @add-suffix="handleAddSuffix"
         />
       </div>
 
@@ -149,9 +197,14 @@ function dismissDuplicates(): void {
             :key="file.id"
             :file="file"
             :documents="documents"
+            :rename-suggestions="renameSuggestions"
+            :has-name-collision="collisionFileIds.has(file.id)"
             @assign="handleAssign"
             @remove="handleRemove"
             @preview="previewFile = $event"
+            @rename="handleRename"
+            @restore-name="handleRestoreName"
+            @add-suffix="handleAddSuffix"
           />
         </div>
       </template>

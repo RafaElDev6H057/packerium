@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { onBeforeUnmount, onMounted } from 'vue'
 
+import { finalNameOf } from '@/services/naming'
 import type { WorkFile } from '@/types/workspace'
 
 const { file } = defineProps<{
@@ -42,13 +43,13 @@ onBeforeUnmount(() => {
     >
       <div class="image-modal__panel">
         <p id="image-modal-title" class="image-modal__title">
-          {{ file.originalName }}
+          {{ finalNameOf(file) }}
         </p>
         <img
           v-if="file.objectUrl"
           class="image-modal__image"
           :src="file.objectUrl"
-          :alt="file.originalName"
+          :alt="finalNameOf(file)"
         />
         <button
           type="button"

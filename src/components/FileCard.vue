@@ -1,22 +1,30 @@
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue'
 
+import RenameField from '@/components/RenameField.vue'
+import { finalNameOf } from '@/services/naming'
 import { formatFileSize } from '@/services/workspace'
 import type { DocumentDefinition } from '@/types/client'
 import type { WorkFile } from '@/types/workspace'
 
-const { file, documents } = defineProps<{
+const { file, documents, renameSuggestions, hasNameCollision } = defineProps<{
   file: WorkFile
   documents: readonly DocumentDefinition[]
+  renameSuggestions: readonly string[]
+  hasNameCollision: boolean
 }>()
 
 const emit = defineEmits<{
   assign: [id: string, slotKey: string | null]
   remove: [id: string]
   preview: [file: WorkFile]
+  rename: [id: string, baseName: string]
+  restoreName: [id: string]
+  addSuffix: [id: string]
 }>()
 
 const previewFailed = ref(false)
+const renameOpen = ref(false)
 
 watch(
   () => `${file.id}:${file.objectUrl ?? ''}`,
@@ -24,6 +32,16 @@ watch(
     previewFailed.value = false
   },
 )
+
+watch(
+  () => file.id,
+  () => {
+    renameOpen.value = false
+  },
+)
+
+const finalName = computed(() => finalNameOf(file))
+const nameChanged = computed(() => finalName.value !== file.originalName)
 
 const selectedSlot = computed(() => {
   if (file.slotKey === null) {
@@ -91,6 +109,16 @@ function requestPreview(): void {
     emit('preview', file)
   }
 }
+
+function handleRenameSave(baseName: string): void {
+  emit('rename', file.id, baseName)
+  renameOpen.value = false
+}
+
+function handleRestoreName(): void {
+  emit('restoreName', file.id)
+  renameOpen.value = false
+}
 </script>
 
 <template>
@@ -100,7 +128,7 @@ function requestPreview(): void {
         v-if="showThumbnail"
         type="button"
         class="file-card__thumb"
-        :aria-label="`Ampliar ${file.originalName}`"
+        :aria-label="`Ampliar ${finalName}`"
         @click="requestPreview"
       >
         <img
@@ -116,8 +144,12 @@ function requestPreview(): void {
       </div>
 
       <div class="file-card__info">
-        <p class="file-card__name">{{ file.originalName }}</p>
+        <p class="file-card__name">{{ finalName }}</p>
         <p class="file-card__meta">{{ typeLabel }} · {{ sizeLabel }}</p>
+        <p v-if="nameChanged" class="file-card__renamed">
+          Original: <span>{{ file.originalName }}</span> → Final:
+          <strong>{{ finalName }}</strong>
+        </p>
         <span v-if="selectedSlot" class="badge badge--ready">Asignado</span>
       </div>
     </div>
@@ -125,6 +157,31 @@ function requestPreview(): void {
     <p v-if="previewNotice" class="file-card__notice">
       {{ previewNotice }}
     </p>
+
+    <div v-if="hasNameCollision" class="file-card__collision" role="status">
+      <p>
+        El nombre final «{{ finalName }}» coincide con otro archivo del paquete.
+        Ajusta el nombre o agrega un sufijo.
+      </p>
+      <button
+        type="button"
+        class="button button--ghost"
+        @click="emit('addSuffix', file.id)"
+      >
+        Agregar sufijo (2)
+      </button>
+    </div>
+
+    <RenameField
+      v-if="renameOpen"
+      :base-name="file.baseName"
+      :name-extension="file.nameExtension"
+      :original-name="file.originalName"
+      :suggestions="renameSuggestions"
+      @save="handleRenameSave"
+      @restore="handleRestoreName"
+      @cancel="renameOpen = false"
+    />
 
     <div class="field field--compact">
       <label class="field__label" :for="`assign-${file.id}`">
@@ -163,6 +220,14 @@ function requestPreview(): void {
         @click="openFile"
       >
         Abrir
+      </button>
+      <button
+        type="button"
+        class="button button--ghost"
+        :aria-expanded="renameOpen"
+        @click="renameOpen = !renameOpen"
+      >
+        {{ renameOpen ? 'Cerrar renombrado' : 'Renombrar' }}
       </button>
       <button
         type="button"

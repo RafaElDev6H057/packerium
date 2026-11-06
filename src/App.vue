@@ -15,7 +15,7 @@ const session = useSessionStore()
     <header class="app__header">
       <p class="app__eyebrow">Empaquetador</p>
       <h1 class="app__title">Entregas listas para enviar</h1>
-      <p class="app__subtitle">Hito 3 · Archivos y checklist</p>
+      <p class="app__subtitle">Hito 4 · Renombrado de archivos</p>
     </header>
 
     <main class="app__main">

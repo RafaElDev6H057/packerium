@@ -1,3 +1,4 @@
+import { splitFileName } from '@/services/naming'
 import type {
   FileIdentity,
   WorkFile,
@@ -64,8 +65,8 @@ export function detectFileKind(mimeType: string, name: string): WorkFileKind {
 /**
  * Construye un `WorkFile` a partir de un archivo del sistema.
  *
- * El nombre original no se modifica; la extensión y el tipo se guardan aparte
- * para que el Hito 4 pueda renombrar sin perder la extensión.
+ * El nombre original no se modifica. La base y la extensión se guardan por
+ * separado para que el renombrado conserve siempre la extensión.
  */
 export function createWorkFile(
   file: File,
@@ -73,10 +74,15 @@ export function createWorkFile(
   objectUrl: string | null = null,
   addedAt: number = Date.now(),
 ): WorkFile {
+  const parts = splitFileName(file.name)
+
   return {
     id,
     file,
     originalName: file.name,
+    baseName: parts.base,
+    nameExtension: parts.extension,
+    nameOrigin: 'original',
     mimeType: file.type,
     size: file.size,
     extension: fileExtension(file.name),
