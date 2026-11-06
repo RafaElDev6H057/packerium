@@ -1,8 +1,8 @@
 # PROGRESS — Empaquetador de entregas
 
 > Seguimiento de los hitos de `AGENTS.md` (sección 14). Última revisión:
-> **6 de noviembre de 2026**, sobre la rama `main`, commit de código `26d328c`
-> (Hito 5).
+> **6 de noviembre de 2026**, sobre la rama `main`, commit de código `70dae70`
+> (Hito 6).
 >
 > Criterio de este documento: lo marcado como **Verificado** se comprobó en el
 > repositorio, en `package.json`/`package-lock.json` o ejecutando comandos. Lo
@@ -18,14 +18,14 @@
 | 3 | Carga de archivos y asignación a slots, miniaturas y vista de archivos | Completado |
 | 4 | Renombrado mixto (texto libre + sugerencias, extensión fija y colisiones) | Completado |
 | 5 | Lectura de XML (CFDI) | Completado |
-| 6 | Conversión imagen → PDF | **Siguiente** |
-| 7 | Correo editable | No iniciado |
+| 6 | Conversión imagen → PDF | Completado |
+| 7 | Correo editable | **Siguiente** |
 | 8 | Generación de ZIP y compartir | No iniciado |
 | 9 | OSSA: emparejamiento OC ↔ remisión | No iniciado |
 | 10 | Ayuda SAT para JRC | No iniciado |
 | 11 | Pulido PWA, pruebas en dispositivo, README y despliegue | No iniciado |
 
-**Siguiente pendiente: Hito 6 — Conversión imagen → PDF.**
+**Siguiente pendiente: Hito 7 — Correo editable.**
 
 ### Verificación del Hito 2 (histórica)
 
@@ -59,8 +59,9 @@ cambios del Hito 2 (15 archivos, +1223/−70); `d7beb8c` agrega este documento,
 `90cfaa5` contiene el Hito 3 (20 archivos, +1903/−88), `a055337` actualiza este
 documento para el Hito 3, `0244693` limpia los avisos locales al cambiar de
 cliente, `86378d8` contiene el Hito 4 (13 archivos, +1085/−11), `3d7ad55`
-actualiza `PROGRESS.md` y `README.md` para el Hito 4 y `26d328c` contiene el
-Hito 5 (20 archivos, +1880/−6).
+actualiza `PROGRESS.md` y `README.md` para el Hito 4, `26d328c` contiene el
+Hito 5 (20 archivos, +1880/−6) y `70dae70` contiene el Hito 6 (15 archivos,
++1569/−5).
 
 No es posible verificar desde el historial si el Hito 1 se desarrolló antes de
 inicializar Git; lo que sí queda confirmado es **qué archivos quedaron incluidos
@@ -641,7 +642,73 @@ Modificados:
 - Todos los XML, UUID y RFC de las pruebas son **ficticios**; no hay documentos
   fiscales reales en el repositorio.
 
-## 7. Decisiones técnicas vigentes
+## 7. Hito 6 — Conversión imagen → PDF
+
+**Fecha:** 6 de noviembre de 2026. **Commit del código:** `70dae70`.
+
+### Resultado funcional
+
+- Cada tarjeta JPEG/PNG muestra **Convertir a PDF** (48 px). HEIC/HEIF y otros
+  formatos no se convierten y muestran un aviso; nunca es automático.
+- La conversión es de una en una: la tarjeta muestra «Convirtiendo a PDF…»,
+  deshabilita sus controles y el resto no puede iniciar otra conversión.
+- Al terminar, el `WorkFile` se reemplaza por el PDF: cambian `file`, `mimeType`,
+  `size`, `extension`, `kind` y `nameExtension`; se conservan `slotKey`,
+  `baseName`, `nameOrigin` y `originalName`; se revoca el URL anterior y se crea
+  uno nuevo.
+- La tarjeta muestra «Convertido a PDF», tamaño antes → después, **Abrir**,
+  **Deshacer conversión** y aviso suave si el PDF pesa más.
+- Deshacer restaura archivo, MIME, tamaño, extensión, tipo, `nameExtension` e
+  `isHeic`, y revoca el URL del PDF. `markZipGenerated()` prepara el bloqueo del
+  Hito 8.
+- El total, el aviso de 25 MB, las colisiones y el nombre final se recalculan
+  con el PDF; el original de `convertedFrom` no suma ni irá al ZIP.
+- Quitar el archivo, reiniciar el área o cambiar de cliente liberan el URL
+  vigente y descartan el original guardado.
+
+### Archivos
+
+Nuevos: `src/config/imageToPdf.ts`, `src/services/imageToPdf.ts` y su prueba,
+`src/services/imageToPdfBrowser.ts`.
+
+Modificados: `src/types/workspace.ts`, `src/services/workspace.ts`,
+`src/stores/workspace.ts` y su prueba, `src/stores/session.test.ts`,
+`src/components/FileCard.vue`, `src/components/WorkspacePanel.vue`,
+`src/App.vue`, `src/assets/styles/main.css` y `package.json`/`package-lock.json`.
+
+### Decisiones
+
+- **pdf-lib 1.17.1** es la única dependencia de ejecución nueva: genera el PDF
+  en el dispositivo y se carga con `import()` dinámico, separada del bundle.
+- La lógica pura está en `services/imageToPdf.ts`: `computeTargetSize` reduce
+  proporcionalmente sin ampliar; `computePagePlacement` usa A4 vertical u
+  horizontal, margen de 24 pt y centrado sin deformar.
+- Constantes en `config/imageToPdf.ts`: `MAX_LONG_EDGE = 2000`,
+  `JPEG_QUALITY = 0.8`, medidas A4, margen y formatos admitidos.
+- El adaptador decodifica con `createImageBitmap(..., { imageOrientation:
+  'from-image' })`, pinta fondo blanco (PNG transparente), exporta JPEG y
+  libera `bitmap.close()` y el canvas. Se recomprime siempre para fijar la
+  orientación EXIF; incrustar el JPEG original podría mostrarlo girado.
+- `convertImagesToPdf` acepta un **arreglo** y recibe `prepareImage` y
+  `createPdfWriter` inyectables; la UI convierte una a la vez y las pruebas
+  inyectan un convertidor falso.
+- Los errores (HEIC/HEIF, decodificación, memoria, pdf-lib) se devuelven en
+  español como `ok: false` y dejan intacto el archivo. No hay decodificador
+  HEIC.
+
+### Verificación
+
+- `npm run test:run`: **12 archivos, 156 pruebas en verde** (26 nuevas: 13 del
+  servicio, 12 del store de archivos y 1 de sesión).
+- `npm run build`: **sin errores**; bundle inicial `index-*.js` de 134.27 kB
+  (gzip 48.53 kB) y chunk dinámico de pdf-lib `es-*.js` de **428.46 kB**
+  (gzip 178.44 kB). La PWA precacheó 17 entradas.
+- `npm run lint`: **sin hallazgos**.
+- `npm run preview -- --port 4177`: respondió **HTTP 200**.
+- Revisión visual a 360 px y prueba en un Galaxy A33 real: **No verificada**
+  desde el repositorio (no hay captura ni registro).
+
+## 8. Decisiones técnicas vigentes
 
 Estas convenciones deben respetarse en los hitos siguientes:
 
@@ -711,11 +778,33 @@ Estas convenciones deben respetarse en los hitos siguientes:
 22. **Entorno de pruebas CFDI**: `happy-dom` es solo devDependency y se activa
     por archivo con `// @vitest-environment happy-dom`. No debe importarse desde
     el código de la app ni entrar al bundle.
+23. **Conversión imagen → PDF**: la lógica pura vive en
+    `services/imageToPdf.ts`; el DOM, `<canvas>` y `pdf-lib` quedan aislados en
+    `services/imageToPdfBrowser.ts` detrás de dependencias inyectables. El
+    store acepta un convertidor falso en pruebas.
+24. **El PDF reemplaza a la imagen**: mientras hay conversión, `WorkFile.file`,
+    `size`, `extension`, `kind`, `mimeType` y `nameExtension` son los del PDF.
+    El original se guarda solo en `convertedFrom` para deshacer y no cuenta para
+    el total ni para el futuro ZIP.
+25. **Límites y página**: `MAX_LONG_EDGE = 2000`, `JPEG_QUALITY = 0.8`, página
+    A4 vertical u horizontal según la proporción, margen de 24 pt y centrado.
+    Las constantes viven en `config/imageToPdf.ts`.
+26. **Solo JPEG y PNG**: HEIC/HEIF y otros formatos muestran un aviso claro y no
+    se convierten; no se agregan decodificadores. Una conversión a la vez.
+27. **Deshacer conversión** restaura el original y está disponible hasta que el
+    Hito 8 llame a `markZipGenerated()`. Restaurar el nombre original conserva
+    la extensión actual (`.pdf`).
 
-## 8. Limitaciones y pendientes conocidos
+## 9. Limitaciones y pendientes conocidos
 
-- **HEIC/HEIF** se detecta y se conserva, pero no se previsualiza; la
-  conversión y el manejo fino de imágenes llegan en el Hito 6.
+- **HEIC/HEIF** se detecta y se conserva, pero no se previsualiza ni se
+  convierte; la tarjeta muestra un aviso para usar JPEG o PNG. No se agregó un
+  decodificador HEIC.
+- **Conversión imagen → PDF**: implementada en el Hito 6. La UI convierte una
+  imagen a la vez; `convertImagesToPdf` ya acepta un arreglo, pero juntar varias
+  imágenes en un PDF queda para una fase posterior.
+- **Deshacer conversión**: hoy siempre está disponible. El bloqueo al generar
+  el ZIP se activará en el Hito 8 mediante `markZipGenerated()`, que ya existe.
 - El aviso de **25 MB** es solo informativo: el ZIP y el compartir son el
   Hito 8. El nombre del ZIP ya se previsualiza con los datos del XML, pero el
   archivo todavía no se genera.
@@ -733,12 +822,14 @@ Estas convenciones deben respetarse en los hitos siguientes:
   muestra el error y no se bloquea el resto del flujo.
 - Los **avisos de configuración** se muestran de forma global; incluyen, por
   ejemplo, clientes con `to` vacío aunque no sea el cliente activo.
-- **Hitos 6 a 11 no iniciados**: faltan conversión imagen → PDF, correo
-  editable, generación/compartir ZIP, emparejamiento OC ↔ remisión, ayuda SAT y
-  pulido PWA.
+- **Hitos 7 a 11 no iniciados**: faltan correo editable, generación/compartir
+  ZIP, emparejamiento OC ↔ remisión, ayuda SAT y pulido PWA.
 - La revisión visual del Hito 2 a 360 × 800, la del Hito 3 a 360 px, la del
-  Hito 4 a 360 px, la del Hito 5 a 360 px y las pruebas en un Galaxy A33 real:
-  **No verificado** desde el repositorio.
+  Hito 4 a 360 px, la del Hito 5 a 360 px, la del Hito 6 a 360 px y las pruebas
+  en un Galaxy A33 real: **No verificado** desde el repositorio.
+- La conversión real (canvas + pdf-lib) no se ejecutó desde el repositorio; las
+  pruebas cubren la lógica pura y las transiciones del store con un convertidor
+  falso. Falta probarla en el teléfono con fotos reales.
 - Los archivos, sus object URLs y los datos del XML **no sobreviven a una
   recarga** (decisión de cero persistencia); al recargar hay que volver a
   cargarlos. Los nombres editados tampoco se persisten.
@@ -746,7 +837,7 @@ Estas convenciones deben respetarse en los hitos siguientes:
   puede comprobar retroactivamente; solo se verificó el contenido de los
   commits actuales.
 
-## 9. Comandos útiles
+## 10. Comandos útiles
 
 ```bash
 npm install                  # instalar dependencias
@@ -766,6 +857,7 @@ Comandos puntuales:
 # Una sola suite
 npx vitest run src/services/checklist.test.ts
 npx vitest run src/services/cfdi.test.ts
+npx vitest run src/services/imageToPdf.test.ts
 
 # Build para GitHub Pages bajo subruta
 VITE_BASE_PATH=/packerium/ npm run build
@@ -775,7 +867,7 @@ git log --oneline --stat
 git status --short
 ```
 
-## 10. Instrucciones de mantenimiento de este documento
+## 11. Instrucciones de mantenimiento de este documento
 
 Al terminar cada hito:
 
