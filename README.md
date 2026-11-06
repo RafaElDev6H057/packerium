@@ -10,7 +10,9 @@ suben documentos a ningún servidor.
 - [x] **Hito 1 — Scaffolding**: Vite + Vue 3 + TypeScript + Pinia + PWA,
       estructura de carpetas, `clients.json` con los 4 clientes, tipos y
       validación con mensajes en pantalla.
-- [ ] Hito 2 — Selección de cliente y checklist
+- [x] **Hito 2 — Selección de cliente y checklist**: desplegable de cliente,
+      checklist manual por documento (con contador para los slots múltiples),
+      avance y datos del correo en solo lectura. Sin persistencia.
 - [ ] Hito 3 — Carga de archivos y asignación a slots
 - [ ] Hito 4 — Renombrado mixto
 - [ ] Hito 5 — Lectura de XML (CFDI)
@@ -44,17 +46,41 @@ npm run icons     # regenerar los íconos PNG de public/
 ```
 src/
   main.ts              # arranque de Vue + Pinia
-  App.vue              # shell del Hito 1 (estado de la configuración)
+  App.vue              # shell: cliente, checklist y correo
   data/clients.json    # perfiles de cliente (fuente de verdad)
-  types/client.ts      # tipos de la configuración
+  types/
+    client.ts          # tipos de la configuración
+    checklist.ts       # estado y avance del checklist
   services/
     validation.ts      # validación y normalización del JSON
     clients.ts         # carga + herencia de defaults
-  stores/clients.ts    # estado Pinia
+    checklist.ts       # lógica pura del checklist
+  stores/
+    clients.ts         # configuración de clientes
+    session.ts         # cliente actual + checklist (sin persistencia)
+  components/
+    ClientSelect.vue   # desplegable de cliente
+    SlotChecklist.vue  # avance + lista de documentos
+    SlotItem.vue       # un documento (checkbox o contador ±)
+    EmailPreview.vue   # Para / CC / asunto (solo lectura)
   assets/styles/       # CSS global con variables (claro/oscuro)
 public/                # íconos PWA y favicon
 scripts/               # generador de íconos (sin dependencias)
 ```
+
+## Uso (Hito 2)
+
+1. Elige un cliente en el desplegable. Se cargan sus documentos y sus datos
+   de correo.
+2. Marca cada documento que ya tienes. Los slots `multiple` usan un contador
+   con botones **− / +** (sin límite). El avance cuenta documentos, no
+   archivos.
+3. Si cambias de cliente con marcas pendientes, la app pide confirmación y
+   reinicia el checklist.
+4. Los correos y el asunto se muestran **solo lectura** por ahora. Si `to`
+   está vacío verás el aviso para agregarlo en `clients.json`.
+
+> Nada se guarda en el teléfono: al recargar la app se empieza de cero.
 
 ## Configurar clientes (`src/data/clients.json`)
 
@@ -145,3 +171,18 @@ repositorio.
   `node:zlib`, para no añadir dependencias de imágenes.
 - Los archivos PNG de los íconos se versionan en `public/`; se regeneran con
   `npm run icons`.
+
+## Decisiones del Hito 2
+
+- **Estado del checklist en memoria** (Pinia), sin `localStorage`. Cada
+  elemento marcado es un `SlotEntry` con `fileId: null`; en el Hito 3 se
+  reemplazará por el archivo real sin cambiar la estructura del checklist.
+- **Un slot múltiple está "listo" desde su primer elemento.** La barra de
+  avance cuenta documentos del perfil, no archivos.
+- **El renglón completo del checkbox es el área táctil** (mínimo 56 px de
+  alto), pensado para usarse con una mano a 360 px de ancho.
+- **La lista solo advierte**: marcar o dejar documentos pendientes nunca
+  bloquea la app.
+- **`no-undef` desactivado en archivos TypeScript/Vue**: TypeScript y
+  `vue-tsc` ya validan los globales del DOM (`window`, `Event`, etc.) y ESLint
+  generaba falsos positivos.

@@ -1,11 +1,12 @@
 <script setup lang="ts">
+import ClientSelect from '@/components/ClientSelect.vue'
+import EmailPreview from '@/components/EmailPreview.vue'
+import SlotChecklist from '@/components/SlotChecklist.vue'
 import { useClientsStore } from '@/stores/clients'
+import { useSessionStore } from '@/stores/session'
 
-const store = useClientsStore()
-
-function documentSummary(count: number): string {
-  return count === 1 ? '1 documento' : `${count} documentos`
-}
+const clientsStore = useClientsStore()
+const session = useSessionStore()
 </script>
 
 <template>
@@ -13,65 +14,61 @@ function documentSummary(count: number): string {
     <header class="app__header">
       <p class="app__eyebrow">Empaquetador</p>
       <h1 class="app__title">Entregas listas para enviar</h1>
-      <p class="app__subtitle">Hito 1 · Configuración de clientes</p>
+      <p class="app__subtitle">Hito 2 · Cliente y checklist</p>
     </header>
 
     <main class="app__main">
       <section
-        v-if="!store.isValid"
+        v-if="!clientsStore.isValid"
         class="card card--error"
         role="alert"
         aria-labelledby="config-error-title"
       >
-        <h2 id="config-error-title" class="card__title">No se pudo cargar la configuración</h2>
+        <h2 id="config-error-title" class="card__title">
+          No se pudo cargar la configuración
+        </h2>
         <p class="card__text">
           Revisa <code>src/data/clients.json</code> y corrige lo siguiente:
         </p>
         <ul class="issue-list">
-          <li v-for="error in store.errors" :key="error">{{ error }}</li>
+          <li v-for="error in clientsStore.errors" :key="error">{{ error }}</li>
         </ul>
       </section>
 
       <template v-else>
-        <section class="card" aria-labelledby="config-ok-title">
-          <div class="status">
-            <span class="status__dot" aria-hidden="true"></span>
-            <h2 id="config-ok-title" class="card__title">Configuración válida</h2>
-          </div>
-          <p class="card__text">
-            {{ store.clients.length }} perfiles cargados desde <code>clients.json</code>.
-          </p>
+        <ClientSelect />
 
-          <ul class="client-list">
-            <li v-for="client in store.clients" :key="client.id" class="client">
-              <div class="client__head">
-                <span class="client__name">{{ client.name }}</span>
-                <span class="client__id">{{ client.id }}</span>
-              </div>
-              <p class="client__meta">
-                {{ documentSummary(client.documents.length) }} ·
-                {{ client.to.length }} destinatario(s)
-              </p>
-              <span v-if="client.showSatHelper" class="badge">Ayuda SAT</span>
+        <template v-if="session.currentClient">
+          <SlotChecklist />
+          <EmailPreview />
+        </template>
+
+        <section v-else class="card card--muted" aria-labelledby="no-client-title">
+          <h2 id="no-client-title" class="card__title">Elige un cliente</h2>
+          <p class="card__text">
+            Al seleccionarlo verás su checklist de documentos y los datos del
+            correo.
+          </p>
+        </section>
+
+        <section
+          v-if="clientsStore.warnings.length"
+          class="card card--warning"
+          aria-labelledby="warnings-title"
+        >
+          <h2 id="warnings-title" class="card__title">Avisos de configuración</h2>
+          <ul class="issue-list">
+            <li v-for="warning in clientsStore.warnings" :key="warning">
+              {{ warning }}
             </li>
           </ul>
         </section>
 
-        <section
-          v-if="store.warnings.length"
-          class="card card--warning"
-          aria-labelledby="warnings-title"
-        >
-          <h2 id="warnings-title" class="card__title">Avisos</h2>
-          <ul class="issue-list">
-            <li v-for="warning in store.warnings" :key="warning">{{ warning }}</li>
-          </ul>
-        </section>
-
         <section class="card card--muted" aria-labelledby="next-title">
-          <h2 id="next-title" class="card__title">Siguiente hito</h2>
+          <h2 id="next-title" class="card__title">Siguiente paso</h2>
           <p class="card__text">
-            Hito 2: seleccionar el cliente y mostrar su checklist de documentos.
+            En el Hito 3 podrás cargar los archivos y asignarlos a cada documento
+            del checklist.
           </p>
         </section>
       </template>

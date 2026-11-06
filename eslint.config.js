@@ -24,6 +24,9 @@ export default tseslint.config(
   {
     files: ['**/*.{ts,vue}'],
     rules: {
+      // TypeScript ya valida los identificadores; `no-undef` da falsos positivos
+      // con los tipos y globales del DOM (window, Event, HTMLSelectElement…).
+      'no-undef': 'off',
       '@typescript-eslint/no-unused-vars': [
         'error',
         { argsIgnorePattern: '^_', varsIgnorePattern: '^_' },

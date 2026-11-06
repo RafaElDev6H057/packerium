@@ -3,7 +3,7 @@ import { computed } from 'vue'
 
 import { loadClientsConfig } from '@/services/clients'
 
-/** Estado de la configuración de clientes. En el Hito 2 se añadirá el cliente activo. */
+/** Configuración de clientes. El cliente activo y el checklist viven en `stores/session.ts`. */
 export const useClientsStore = defineStore('clients', () => {
   const loadResult = loadClientsConfig()
 

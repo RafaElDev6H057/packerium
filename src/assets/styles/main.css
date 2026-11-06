@@ -98,6 +98,11 @@ code {
   overflow-wrap: anywhere;
 }
 
+:where(select, input, button, a):focus-visible {
+  outline: 3px solid color-mix(in srgb, var(--accent) 55%, transparent);
+  outline-offset: 2px;
+}
+
 .app {
   display: flex;
   flex-direction: column;
@@ -192,73 +197,274 @@ code {
   color: inherit;
 }
 
-.status {
+/* --- Formularios (Hito 2) --- */
+
+.field {
   display: flex;
-  align-items: center;
-  gap: 10px;
+  flex-direction: column;
+  gap: 8px;
+  margin-top: 16px;
 }
 
-.status__dot {
-  width: 10px;
+.field__label {
+  color: var(--text-muted);
+  font-size: 0.85rem;
+  font-weight: 650;
+}
+
+.select {
+  width: 100%;
+  min-height: 52px;
+  padding: 0 14px;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: var(--surface-muted);
+  color: var(--text);
+  font: inherit;
+}
+
+.hint {
+  margin-top: 12px;
+  color: var(--text-muted);
+  font-size: 0.82rem;
+  overflow-wrap: anywhere;
+}
+
+/* --- Checklist (Hito 2) --- */
+
+.progress {
+  margin-top: 16px;
+}
+
+.progress__track {
   height: 10px;
-  flex: none;
-  border-radius: 50%;
-  background: var(--success);
-  box-shadow: 0 0 0 4px color-mix(in srgb, var(--success) 20%, transparent);
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  background: var(--surface-muted);
+  overflow: hidden;
 }
 
-.client-list {
+.progress__fill {
+  height: 100%;
+  border-radius: inherit;
+  background: var(--accent);
+  transition: width 0.2s ease;
+}
+
+.progress__text {
+  margin-top: 8px;
+  font-size: 0.92rem;
+  font-weight: 650;
+}
+
+.progress__sub {
+  margin-top: 2px;
+  color: var(--text-muted);
+  font-size: 0.82rem;
+}
+
+.checklist {
   display: flex;
   flex-direction: column;
   gap: 10px;
   margin-top: 16px;
 }
 
-.client {
+.slot {
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  background: var(--surface-muted);
+}
+
+.slot--pending {
+  border-color: color-mix(in srgb, var(--warning-border) 55%, var(--border));
+}
+
+.slot--ready {
+  border-color: color-mix(in srgb, var(--success) 35%, var(--border));
+}
+
+.slot__toggle {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  min-height: 56px;
+  padding: 14px;
+  cursor: pointer;
+}
+
+.slot__checkbox {
+  flex: none;
+  width: 28px;
+  height: 28px;
+  margin: 0;
+  accent-color: var(--accent);
+  cursor: pointer;
+}
+
+.slot__body {
   display: flex;
   flex-direction: column;
-  gap: 2px;
-  padding: 12px 14px;
+  gap: 12px;
+  padding: 14px;
+}
+
+.slot__info {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
+}
+
+.slot__label {
+  font-size: 1rem;
+  font-weight: 600;
+  line-height: 1.35;
+  overflow-wrap: anywhere;
+}
+
+.slot__badges {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.slot__counter {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.counter-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+  width: 48px;
+  height: 48px;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: var(--surface);
+  color: var(--text);
+  font: inherit;
+  font-size: 1.4rem;
+  font-weight: 700;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.counter-button:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
+}
+
+.counter-button:not(:disabled):active {
+  transform: scale(0.97);
+}
+
+.slot__count {
+  min-width: 96px;
+  text-align: center;
+  font-size: 0.92rem;
+  font-weight: 650;
+}
+
+.checklist-note {
+  margin-top: 14px;
+  padding: 10px 12px;
+  border-radius: 12px;
+  font-size: 0.86rem;
+  line-height: 1.45;
+  overflow-wrap: anywhere;
+}
+
+.checklist-note--warning {
+  border: 1px solid color-mix(in srgb, var(--warning-border) 70%, transparent);
+  background: var(--warning-bg);
+  color: var(--warning-text);
+}
+
+.checklist-note--muted {
+  border: 1px solid var(--border);
+  background: var(--surface-muted);
+  color: var(--text-muted);
+}
+
+.checklist-note--done {
+  border: 1px solid color-mix(in srgb, var(--success) 35%, transparent);
+  background: color-mix(in srgb, var(--success) 10%, var(--surface));
+  color: var(--success);
+}
+
+.badge {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 10px;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  color: var(--text-muted);
+  font-size: 0.72rem;
+  font-weight: 650;
+  letter-spacing: 0.04em;
+  line-height: 1.6;
+  text-transform: uppercase;
+}
+
+.badge--required {
+  border-color: color-mix(in srgb, var(--accent) 40%, transparent);
+  color: var(--accent-strong);
+}
+
+.badge--pending {
+  border-color: color-mix(in srgb, var(--warning-border) 70%, transparent);
+  color: var(--warning-text);
+}
+
+.badge--ready {
+  border-color: color-mix(in srgb, var(--success) 45%, transparent);
+  color: var(--success);
+}
+
+/* --- Correo (Hito 2) --- */
+
+.email-summary {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin: 16px 0 0;
+}
+
+.email-summary__row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 4px;
+  padding: 10px 12px;
   border: 1px solid var(--border);
   border-radius: 12px;
   background: var(--surface-muted);
 }
 
-.client__head {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: baseline;
-  justify-content: space-between;
-  gap: 4px 12px;
-}
-
-.client__name {
-  font-weight: 650;
-}
-
-.client__id {
+.email-summary dt {
   color: var(--text-muted);
-  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
-  font-size: 0.75rem;
+  font-size: 0.72rem;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.email-summary dd {
+  margin: 0;
+  font-size: 0.92rem;
   overflow-wrap: anywhere;
 }
 
-.client__meta {
+.text-muted {
   color: var(--text-muted);
-  font-size: 0.85rem;
 }
 
-.badge {
-  align-self: flex-start;
-  margin-top: 6px;
-  padding: 2px 10px;
-  border: 1px solid color-mix(in srgb, var(--accent) 40%, transparent);
-  border-radius: 999px;
-  color: var(--accent-strong);
-  font-size: 0.72rem;
-  font-weight: 650;
-  letter-spacing: 0.04em;
-  text-transform: uppercase;
+.text-warning {
+  color: var(--warning-text);
+  font-weight: 600;
 }
 
 .issue-list {
@@ -280,6 +486,14 @@ code {
   position: absolute;
   left: 0;
   opacity: 0.7;
+}
+
+@media (min-width: 480px) {
+  .email-summary__row {
+    grid-template-columns: 72px minmax(0, 1fr);
+    gap: 10px;
+    align-items: baseline;
+  }
 }
 
 @media (min-width: 720px) {
