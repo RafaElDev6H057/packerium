@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, ref } from 'vue'
+import { computed, ref, watch } from 'vue'
 
 import FileCard from '@/components/FileCard.vue'
 import FilePicker from '@/components/FilePicker.vue'
@@ -31,6 +31,16 @@ const pendingFiles = computed(() =>
 
 const duplicates = ref<string[]>([])
 const previewFile = ref<WorkFile | null>(null)
+
+// Al cambiar de cliente se reinicia el área de trabajo: limpia avisos locales
+// y cierra la vista ampliada para no mostrar archivos que ya no existen.
+watch(
+  () => session.currentClientId,
+  () => {
+    duplicates.value = []
+    previewFile.value = null
+  },
+)
 
 const fileCountLabel = computed(() => {
   const count = workspace.files.length
