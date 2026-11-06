@@ -10,6 +10,7 @@ import {
   toggleSingle,
 } from '@/services/checklist'
 import { useClientsStore } from '@/stores/clients'
+import { useWorkspaceStore } from '@/stores/workspace'
 import type { DocumentDefinition } from '@/types/client'
 import type { ChecklistState, SlotEntry } from '@/types/checklist'
 
@@ -17,9 +18,12 @@ import type { ChecklistState, SlotEntry } from '@/types/checklist'
  * Sesión actual: cliente elegido y checklist.
  *
  * Sin persistencia a propósito: al recargar la app se empieza de cero.
+ * Las marcas manuales viven aquí; los archivos asignados viven en el store
+ * `workspace` y se combinan al calcular el avance.
  */
 export const useSessionStore = defineStore('session', () => {
   const clientsStore = useClientsStore()
+  const workspace = useWorkspaceStore()
 
   const currentClientId = ref<string | null>(null)
   const checklist = ref<ChecklistState>(emptyChecklist([]))
@@ -37,7 +41,11 @@ export const useSessionStore = defineStore('session', () => {
 
   const progress = computed(() =>
     currentClient.value
-      ? calculateProgress(currentClient.value.documents, checklist.value)
+      ? calculateProgress(
+          currentClient.value.documents,
+          checklist.value,
+          workspace.assignedCounts,
+        )
       : null,
   )
 
@@ -56,11 +64,15 @@ export const useSessionStore = defineStore('session', () => {
     checklist.value = emptyChecklist(currentClient.value?.documents ?? [])
   }
 
-  /** Cambia de cliente y reinicia el checklist. Un id desconocido deja la sesión vacía. */
+  /**
+   * Cambia de cliente y reinicia el checklist y el área de trabajo.
+   * Un id desconocido deja la sesión vacía.
+   */
   function selectClient(id: string | null): void {
     const exists = id !== null && clients.value.some((client) => client.id === id)
     currentClientId.value = exists ? id : null
     resetChecklist()
+    workspace.reset()
   }
 
   /** Marca o desmarca un documento de un solo archivo. */

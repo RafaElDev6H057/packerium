@@ -161,4 +161,53 @@ describe('calculateProgress', () => {
     expect(progress.pending.map((slot) => slot.key)).toEqual(['oc', 'remision'])
     expect(progress.pending.map((slot) => slot.required)).toEqual([true, false])
   })
+
+  it('está listo solo con archivos asignados, sin marcas manuales', () => {
+    const state = emptyChecklist(documents)
+    const progress = calculateProgress(documents, state, { factura: 1 })
+
+    const factura = progress.slots.find((slot) => slot.key === 'factura')
+
+    expect(factura).toMatchObject({
+      count: 1,
+      assignedCount: 1,
+      manualCount: 0,
+      ready: true,
+    })
+    expect(progress.ready).toBe(1)
+    expect(progress.requiredReady).toBe(1)
+  })
+
+  it('combina archivos asignados y marcas manuales en el mismo slot', () => {
+    let state = emptyChecklist(documents)
+    state = toggleSingle(state, 'factura', createEntry('e1'))
+
+    const progress = calculateProgress(documents, state, { factura: 2, oc: 8 })
+
+    const factura = progress.slots.find((slot) => slot.key === 'factura')
+    const oc = progress.slots.find((slot) => slot.key === 'oc')
+
+    expect(factura).toMatchObject({
+      count: 3,
+      assignedCount: 2,
+      manualCount: 1,
+      ready: true,
+    })
+    expect(oc).toMatchObject({
+      count: 8,
+      assignedCount: 8,
+      manualCount: 0,
+      ready: true,
+    })
+  })
+
+  it('ignora conteos negativos y claves que no pertenecen al perfil', () => {
+    const progress = calculateProgress(documents, emptyChecklist(documents), {
+      factura: -1,
+      desconocido: 3,
+    })
+
+    expect(progress.ready).toBe(0)
+    expect(progress.slots.find((slot) => slot.key === 'factura')?.count).toBe(0)
+  })
 })

@@ -1,7 +1,9 @@
 <script setup lang="ts">
 import { useSessionStore } from '@/stores/session'
+import { useWorkspaceStore } from '@/stores/workspace'
 
 const session = useSessionStore()
+const workspace = useWorkspaceStore()
 
 function handleChange(event: Event): void {
   const select = event.target
@@ -14,9 +16,9 @@ function handleChange(event: Event): void {
     return
   }
 
-  if (session.hasMarks) {
+  if (session.hasMarks || workspace.hasFiles) {
     const confirmed = window.confirm(
-      'Si cambias de cliente se reinicia el checklist marcado. ¿Quieres continuar?',
+      'Si cambias de cliente se reinician el checklist y los archivos cargados. ¿Quieres continuar?',
     )
     if (!confirmed) {
       select.value = session.currentClientId ?? ''

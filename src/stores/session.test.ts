@@ -2,6 +2,15 @@ import { createPinia, setActivePinia } from 'pinia'
 import { beforeEach, describe, expect, it } from 'vitest'
 
 import { useSessionStore } from './session'
+import { useWorkspaceStore } from './workspace'
+
+/** Archivo ficticio (sin documentos reales). */
+function makeFile(name: string, type = 'application/pdf'): File {
+  return new File([new Uint8Array(10)], name, {
+    type,
+    lastModified: 1_700_000_000_000,
+  })
+}
 
 beforeEach(() => {
   setActivePinia(createPinia())
@@ -93,5 +102,65 @@ describe('useSessionStore', () => {
 
     expect(session.currentClient).toBeNull()
     expect(session.progress).toBeNull()
+  })
+
+  it('considera listo un documento solo por tener un archivo asignado', () => {
+    const session = useSessionStore()
+    const workspace = useWorkspaceStore()
+    session.selectClient('pipas-ledesma')
+
+    const result = workspace.addFiles([makeFile('factura.pdf')])
+    workspace.assignFile(result.added[0]!.id, 'factura')
+
+    const factura = session.progress?.slots.find((slot) => slot.key === 'factura')
+
+    expect(factura).toMatchObject({
+      count: 1,
+      assignedCount: 1,
+      manualCount: 0,
+      ready: true,
+    })
+    expect(session.checklist.factura).toEqual([])
+    expect(session.hasMarks).toBe(false)
+    expect(session.progress?.ready).toBe(1)
+  })
+
+  it('combina marcas manuales con archivos asignados en el avance', () => {
+    const session = useSessionStore()
+    const workspace = useWorkspaceStore()
+    session.selectClient('ossa')
+
+    session.incrementDocument('oc')
+    const result = workspace.addFiles([
+      makeFile('oc-1.pdf'),
+      makeFile('oc-2.pdf'),
+    ])
+    for (const file of result.added) {
+      workspace.assignFile(file.id, 'oc')
+    }
+
+    const oc = session.progress?.slots.find((slot) => slot.key === 'oc')
+
+    expect(oc).toMatchObject({
+      count: 3,
+      assignedCount: 2,
+      manualCount: 1,
+      ready: true,
+    })
+  })
+
+  it('reinicia el área de trabajo al cambiar de cliente', () => {
+    const session = useSessionStore()
+    const workspace = useWorkspaceStore()
+    session.selectClient('pipas-ledesma')
+    workspace.addFiles([makeFile('factura.pdf')])
+
+    expect(workspace.hasFiles).toBe(true)
+
+    session.selectClient('dicom')
+
+    expect(workspace.files).toEqual([])
+    expect(workspace.hasFiles).toBe(false)
+    expect(session.progress?.ready).toBe(0)
   })
 })

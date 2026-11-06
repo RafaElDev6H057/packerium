@@ -1,0 +1,160 @@
+<script setup lang="ts">
+import { computed, ref } from 'vue'
+
+import FileCard from '@/components/FileCard.vue'
+import FilePicker from '@/components/FilePicker.vue'
+import ImagePreview from '@/components/ImagePreview.vue'
+import { formatFileSize } from '@/services/workspace'
+import { useSessionStore } from '@/stores/session'
+import { useWorkspaceStore } from '@/stores/workspace'
+import type { WorkFile } from '@/types/workspace'
+
+const session = useSessionStore()
+const workspace = useWorkspaceStore()
+
+const documents = computed(() => session.currentClient?.documents ?? [])
+const documentKeys = computed(
+  () => new Set(documents.value.map((document) => document.key)),
+)
+
+const assignedFiles = computed(() =>
+  workspace.files.filter(
+    (file) => file.slotKey !== null && documentKeys.value.has(file.slotKey),
+  ),
+)
+
+const pendingFiles = computed(() =>
+  workspace.files.filter(
+    (file) => file.slotKey === null || !documentKeys.value.has(file.slotKey),
+  ),
+)
+
+const duplicates = ref<string[]>([])
+const previewFile = ref<WorkFile | null>(null)
+
+const fileCountLabel = computed(() => {
+  const count = workspace.files.length
+  return `${count} ${count === 1 ? 'archivo' : 'archivos'}`
+})
+
+const totalSizeLabel = computed(() => formatFileSize(workspace.totalBytes))
+
+const duplicateNames = computed(() => duplicates.value.join(', '))
+
+function handleFiles(files: File[]): void {
+  const result = workspace.addFiles(files)
+  duplicates.value = result.duplicates
+}
+
+function handleAssign(id: string, slotKey: string | null): void {
+  workspace.assignFile(id, slotKey)
+}
+
+function handleRemove(id: string): void {
+  const file = workspace.files.find((candidate) => candidate.id === id)
+  if (!file) {
+    return
+  }
+
+  const confirmed = window.confirm(
+    `¿Quitar "${file.originalName}" del área de trabajo?`,
+  )
+  if (!confirmed) {
+    return
+  }
+
+  workspace.removeFile(id)
+  if (previewFile.value?.id === id) {
+    previewFile.value = null
+  }
+}
+
+function dismissDuplicates(): void {
+  duplicates.value = []
+}
+</script>
+
+<template>
+  <section class="card" aria-labelledby="workspace-title">
+    <h2 id="workspace-title" class="card__title">Archivos de la entrega</h2>
+    <p class="card__text">
+      Agrega los archivos y asígnalos al documento que corresponda. La app no
+      adivina qué es cada archivo: tú lo eliges.
+    </p>
+
+    <FilePicker @files="handleFiles" />
+
+    <p class="workspace-summary" aria-live="polite">
+      <strong>{{ fileCountLabel }}</strong> · {{ totalSizeLabel }}
+    </p>
+
+    <p v-if="workspace.overAttachmentLimit" class="workspace-warning" role="status">
+      El total ({{ totalSizeLabel }}) supera los 25 MB habituales de un adjunto
+      de Gmail. Puedes continuar, pero tal vez tengas que quitar archivos antes
+      de enviarlo.
+    </p>
+
+    <div
+      v-if="duplicates.length"
+      class="workspace-warning workspace-warning--dismissable"
+      role="status"
+    >
+      <p>
+        No se agregaron {{ duplicates.length }}
+        {{ duplicates.length === 1 ? 'archivo' : 'archivos' }} porque ya estaban
+        en la lista:
+        <span class="workspace-warning__names">{{ duplicateNames }}</span>
+      </p>
+      <button type="button" class="button button--ghost" @click="dismissDuplicates">
+        Entendido
+      </button>
+    </div>
+
+    <template v-if="workspace.hasFiles">
+      <h3 class="workspace-heading">
+        Sin asignar ({{ pendingFiles.length }})
+      </h3>
+      <p v-if="pendingFiles.length === 0" class="hint">
+        Todos los archivos tienen un documento asignado.
+      </p>
+      <div v-else class="file-list">
+        <FileCard
+          v-for="file in pendingFiles"
+          :key="file.id"
+          :file="file"
+          :documents="documents"
+          @assign="handleAssign"
+          @remove="handleRemove"
+          @preview="previewFile = $event"
+        />
+      </div>
+
+      <template v-if="assignedFiles.length">
+        <h3 class="workspace-heading">
+          Asignados ({{ assignedFiles.length }})
+        </h3>
+        <div class="file-list">
+          <FileCard
+            v-for="file in assignedFiles"
+            :key="file.id"
+            :file="file"
+            :documents="documents"
+            @assign="handleAssign"
+            @remove="handleRemove"
+            @preview="previewFile = $event"
+          />
+        </div>
+      </template>
+    </template>
+
+    <p v-else class="workspace-empty">
+      Aún no has agregado archivos.
+    </p>
+
+    <ImagePreview
+      v-if="previewFile"
+      :file="previewFile"
+      @close="previewFile = null"
+    />
+  </section>
+</template>

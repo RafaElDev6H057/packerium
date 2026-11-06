@@ -2,6 +2,7 @@
 import ClientSelect from '@/components/ClientSelect.vue'
 import EmailPreview from '@/components/EmailPreview.vue'
 import SlotChecklist from '@/components/SlotChecklist.vue'
+import WorkspacePanel from '@/components/WorkspacePanel.vue'
 import { useClientsStore } from '@/stores/clients'
 import { useSessionStore } from '@/stores/session'
 
@@ -14,7 +15,7 @@ const session = useSessionStore()
     <header class="app__header">
       <p class="app__eyebrow">Empaquetador</p>
       <h1 class="app__title">Entregas listas para enviar</h1>
-      <p class="app__subtitle">Hito 2 · Cliente y checklist</p>
+      <p class="app__subtitle">Hito 3 · Archivos y checklist</p>
     </header>
 
     <main class="app__main">
@@ -39,6 +40,7 @@ const session = useSessionStore()
         <ClientSelect />
 
         <template v-if="session.currentClient">
+          <WorkspacePanel />
           <SlotChecklist />
           <EmailPreview />
         </template>
@@ -46,8 +48,8 @@ const session = useSessionStore()
         <section v-else class="card card--muted" aria-labelledby="no-client-title">
           <h2 id="no-client-title" class="card__title">Elige un cliente</h2>
           <p class="card__text">
-            Al seleccionarlo verás su checklist de documentos y los datos del
-            correo.
+            Al seleccionarlo verás su checklist de documentos, podrás agregar
+            archivos y asignarlos.
           </p>
         </section>
 
@@ -62,14 +64,6 @@ const session = useSessionStore()
               {{ warning }}
             </li>
           </ul>
-        </section>
-
-        <section class="card card--muted" aria-labelledby="next-title">
-          <h2 id="next-title" class="card__title">Siguiente paso</h2>
-          <p class="card__text">
-            En el Hito 3 podrás cargar los archivos y asignarlos a cada documento
-            del checklist.
-          </p>
         </section>
       </template>
     </main>

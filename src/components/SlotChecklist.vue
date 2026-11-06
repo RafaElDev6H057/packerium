@@ -3,16 +3,36 @@ import { computed } from 'vue'
 
 import SlotItem from '@/components/SlotItem.vue'
 import { useSessionStore } from '@/stores/session'
+import { useWorkspaceStore } from '@/stores/workspace'
+import type { WorkFile } from '@/types/workspace'
 
 const session = useSessionStore()
+const workspace = useWorkspaceStore()
 
 const documents = computed(() => session.currentClient?.documents ?? [])
 const progress = computed(() => session.progress)
 
-const counts = computed<Record<string, number>>(() => {
+const manualCounts = computed<Record<string, number>>(() => {
   const result: Record<string, number> = {}
   for (const document of documents.value) {
     result[document.key] = session.checklist[document.key]?.length ?? 0
+  }
+  return result
+})
+
+const slotFiles = computed<Record<string, WorkFile[]>>(() => {
+  const result: Record<string, WorkFile[]> = {}
+  for (const document of documents.value) {
+    result[document.key] = []
+  }
+  for (const file of workspace.files) {
+    if (file.slotKey === null) {
+      continue
+    }
+    const slot = result[file.slotKey]
+    if (slot) {
+      slot.push(file)
+    }
   }
   return result
 })
@@ -45,8 +65,8 @@ const missingOptionalText = computed(() =>
   <section v-if="progress" class="card" aria-labelledby="checklist-title">
     <h2 id="checklist-title" class="card__title">Documentos de la entrega</h2>
     <p class="card__text">
-      Marca los documentos que ya tienes. Esta lista solo advierte: no bloquea
-      nada.
+      Un documento queda listo cuando le asignas un archivo o cuando lo marcas
+      manualmente. Esta lista solo advierte: no bloquea nada.
     </p>
 
     <div class="progress">
@@ -74,7 +94,9 @@ const missingOptionalText = computed(() =>
         v-for="document in documents"
         :key="document.key"
         :document="document"
-        :count="counts[document.key] ?? 0"
+        :manual-count="manualCounts[document.key] ?? 0"
+        :assigned-count="(slotFiles[document.key] ?? []).length"
+        :files="slotFiles[document.key] ?? []"
         @toggle="session.toggleDocument"
         @increment="session.incrementDocument"
         @decrement="session.decrementDocument"

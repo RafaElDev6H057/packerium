@@ -75,15 +75,21 @@ export function countEntries(state: ChecklistState): number {
 export function calculateProgress(
   documents: readonly DocumentDefinition[],
   state: ChecklistState,
+  assignedCounts: Readonly<Record<string, number>> = {},
 ): ChecklistProgress {
   const slots: SlotProgress[] = documents.map((document) => {
-    const count = entriesFor(state, document.key).length
+    const manualCount = entriesFor(state, document.key).length
+    const assignedCount = Math.max(0, assignedCounts[document.key] ?? 0)
+    const count = manualCount + assignedCount
+
     return {
       key: document.key,
       label: document.label,
       required: document.required,
       multiple: document.multiple,
       count,
+      assignedCount,
+      manualCount,
       ready: count > 0,
     }
   })

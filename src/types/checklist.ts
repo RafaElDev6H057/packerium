@@ -1,17 +1,21 @@
 /**
- * Tipos del checklist de documentos (Hito 2).
+ * Tipos del checklist de documentos.
  *
  * El estado se guarda por clave de documento (`DocumentDefinition.key`). Cada
- * elemento marcado es una entrada independiente: hoy representa un marcado
- * manual; en el Hito 3 apuntará al archivo real del área de trabajo mediante
- * `fileId`.
+ * elemento marcado manualmente es una entrada independiente; los archivos
+ * reales asignados viven en el área de trabajo (`WorkFile.slotKey`) y se
+ * combinan con las marcas manuales al calcular el avance.
  */
 
 /** Elemento marcado dentro de un slot. */
 export interface SlotEntry {
   /** Identificador estable del elemento dentro de la sesión. */
   id: string
-  /** Archivo real asignado (Hito 3). `null` mientras sea un marcado manual. */
+  /**
+   * Reservado para enlaces directos a un archivo. En el Hito 3 la asignación
+   * real vive en `WorkFile.slotKey`; las entradas del checklist siguen siendo
+   * marcas manuales y este campo permanece en `null`.
+   */
   fileId: string | null
 }
 
@@ -24,9 +28,13 @@ export interface SlotProgress {
   label: string
   required: boolean
   multiple: boolean
-  /** Cuántos elementos hay marcados (0 o 1 en slots simples, N en múltiples). */
+  /** Total de elementos: archivos asignados + marcas manuales. */
   count: number
-  /** Un slot está listo cuando tiene al menos un elemento. */
+  /** Archivos del área de trabajo asignados a este documento. */
+  assignedCount: number
+  /** Marcas manuales (documentos sin archivo). */
+  manualCount: number
+  /** Un slot está listo con archivos asignados o con una marca manual. */
   ready: boolean
 }
 

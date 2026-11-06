@@ -13,7 +13,10 @@ suben documentos a ningún servidor.
 - [x] **Hito 2 — Selección de cliente y checklist**: desplegable de cliente,
       checklist manual por documento (con contador para los slots múltiples),
       avance y datos del correo en solo lectura. Sin persistencia.
-- [ ] Hito 3 — Carga de archivos y asignación a slots
+- [x] **Hito 3 — Carga de archivos y asignación a slots**: selector de archivos
+      y cámara, tarjetas con miniatura/vista previa, asignación manual al
+      documento del checklist, avisos de duplicados, HEIC y tamaño total. Sin
+      persistencia.
 - [ ] Hito 4 — Renombrado mixto
 - [ ] Hito 5 — Lectura de XML (CFDI)
 - [ ] Hito 6 — Conversión imagen → PDF
@@ -51,36 +54,50 @@ src/
   types/
     client.ts          # tipos de la configuración
     checklist.ts       # estado y avance del checklist
+    workspace.ts       # archivos cargados y su asignación
   services/
     validation.ts      # validación y normalización del JSON
     clients.ts         # carga + herencia de defaults
     checklist.ts       # lógica pura del checklist
+    workspace.ts       # duplicados, tamaños, tipos y object URLs
   stores/
     clients.ts         # configuración de clientes
     session.ts         # cliente actual + checklist (sin persistencia)
+    workspace.ts       # archivos de la sesión (sin persistencia)
   components/
     ClientSelect.vue   # desplegable de cliente
+    WorkspacePanel.vue # alta de archivos y agrupación por asignación
+    FilePicker.vue     # botones «Agregar archivos» y «Tomar foto»
+    FileCard.vue       # miniatura, datos, asignación y quitar
+    ImagePreview.vue   # vista ampliada de una imagen
     SlotChecklist.vue  # avance + lista de documentos
-    SlotItem.vue       # un documento (checkbox o contador ±)
+    SlotItem.vue       # un documento (archivos y marca manual)
     EmailPreview.vue   # Para / CC / asunto (solo lectura)
   assets/styles/       # CSS global con variables (claro/oscuro)
 public/                # íconos PWA y favicon
 scripts/               # generador de íconos (sin dependencias)
 ```
 
-## Uso (Hito 2)
+## Uso (Hito 3)
 
 1. Elige un cliente en el desplegable. Se cargan sus documentos y sus datos
    de correo.
-2. Marca cada documento que ya tienes. Los slots `multiple` usan un contador
-   con botones **− / +** (sin límite). El avance cuenta documentos, no
-   archivos.
-3. Si cambias de cliente con marcas pendientes, la app pide confirmación y
-   reinicia el checklist.
-4. Los correos y el asunto se muestran **solo lectura** por ahora. Si `to`
-   está vacío verás el aviso para agregarlo en `clients.json`.
+2. Usa **Agregar archivos** para elegir PDF, XML o imágenes, o **Tomar foto**
+   para abrir la cámara. Puedes agregar archivos varias veces.
+3. Cada archivo aparece como tarjeta con su nombre original, tipo y tamaño.
+   En las imágenes, toca la miniatura para verla ampliada; los PDF, XML y otros
+   archivos se abren en otra pestaña.
+4. En **¿Qué documento es?** asigna el archivo al documento que corresponda.
+   Los que aún no clasificas quedan en **Sin asignar**.
+5. El checklist combina archivos y marcas manuales: un documento está listo si
+   tiene al menos un archivo asignado o si lo marcaste a mano. Los avisos
+   (slot simple con varios archivos, documentos faltantes, total mayor a
+   25 MB) **nunca bloquean**.
+6. Si cambias de cliente con archivos o marcas, la app pide confirmación y
+   reinicia tanto el checklist como el área de trabajo.
 
-> Nada se guarda en el teléfono: al recargar la app se empieza de cero.
+> Nada se guarda en el teléfono: al recargar la app se empieza de cero. Los
+> archivos no se suben a ningún servidor.
 
 ## Configurar clientes (`src/data/clients.json`)
 
@@ -186,3 +203,34 @@ repositorio.
 - **`no-undef` desactivado en archivos TypeScript/Vue**: TypeScript y
   `vue-tsc` ya validan los globales del DOM (`window`, `Event`, etc.) y ESLint
   generaba falsos positivos.
+
+## Decisiones del Hito 3
+
+- **La asignación vive en `WorkFile.slotKey`** (store `workspace`), no en
+  `SlotEntry.fileId`. Así hay una sola fuente de verdad y el checklist
+  conserva sus marcas manuales. `SlotEntry.fileId` queda reservado y en `null`.
+- **Un documento está listo con archivos asignados o con una marca manual.**
+  El avance (`calculateProgress`) recibe los conteos por slot y suma ambos.
+- **Las marcas manuales siguen existiendo** para documentos que no se cargan a
+  la app. En slots simples, el checkbox ahora significa «marcar como listo sin
+  archivo»; no desasigna ni borra archivos.
+- **Slots múltiples**: el contador muestra primero los **archivos asignados** y
+  además las marcas manuales. Los botones **− / +** solo ajustan las marcas
+  manuales (nunca borran archivos); el botón − se deshabilita en cero. Así el
+  contador refleja los archivos sin volver destructivo el control.
+- **Un slot simple con varios archivos solo advierte**; no se impide asignar
+  ni se bloquea el resto del flujo.
+- **Duplicados**: se considera duplicado el mismo nombre + tamaño + fecha de
+  modificación. Se omite y se avisa con la lista de nombres; no se agrega en
+  silencio.
+- **Object URLs**: uno por archivo, con `loading="lazy"` y `decoding="async"`.
+  Se liberan al quitar el archivo, al reiniciar el área de trabajo y al cambiar
+  de cliente. No se usa base64.
+- **HEIC/HEIF**: se detectan por extensión o MIME. No se intenta renderizarlos;
+  se muestra un ícono genérico y un aviso claro, sin romper la app.
+- **Límite de Gmail**: si el total supera 25 MB se muestra un aviso suave. No
+  bloquea ninguna acción.
+- **Quitar un archivo pide confirmación** (es irreversible en la sesión).
+- **Fuera de este hito**: renombrar, leer XML, convertir a PDF, correo editable,
+  ZIP y emparejamiento OC ↔ remisión. `originalName` se conserva intacto para
+  que el Hito 4 lo use como base.
