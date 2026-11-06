@@ -2,16 +2,33 @@
 import { computed, ref, watch } from 'vue'
 
 import RenameField from '@/components/RenameField.vue'
+import {
+  conversionUnavailableReason,
+  isConvertibleImage,
+} from '@/services/imageToPdf'
 import { finalNameOf } from '@/services/naming'
 import { formatFileSize } from '@/services/workspace'
 import type { DocumentDefinition } from '@/types/client'
 import type { WorkFile } from '@/types/workspace'
 
-const { file, documents, renameSuggestions, hasNameCollision } = defineProps<{
+const {
+  file,
+  documents,
+  renameSuggestions,
+  hasNameCollision,
+  isConverting = false,
+  conversionBusy = false,
+  conversionError = '',
+  undoDisabled = false,
+} = defineProps<{
   file: WorkFile
   documents: readonly DocumentDefinition[]
   renameSuggestions: readonly string[]
   hasNameCollision: boolean
+  isConverting?: boolean
+  conversionBusy?: boolean
+  conversionError?: string
+  undoDisabled?: boolean
 }>()
 
 const emit = defineEmits<{
@@ -21,6 +38,8 @@ const emit = defineEmits<{
   rename: [id: string, baseName: string]
   restoreName: [id: string]
   addSuffix: [id: string]
+  convert: [id: string]
+  undoConversion: [id: string]
 }>()
 
 const previewFailed = ref(false)
@@ -89,6 +108,19 @@ const typeLabel = computed(() => {
 
 const sizeLabel = computed(() => formatFileSize(file.size))
 
+const canConvert = computed(() => isConvertibleImage(file))
+const conversionNotice = computed(() => conversionUnavailableReason(file))
+const converted = computed(() => file.convertedFrom !== null)
+const originalSize = computed(() => file.convertedFrom?.size ?? 0)
+const conversionSizeLabel = computed(() =>
+  converted.value
+    ? `${formatFileSize(originalSize.value)} → ${formatFileSize(file.size)}`
+    : '',
+)
+const pdfIsLarger = computed(
+  () => converted.value && file.size > originalSize.value,
+)
+
 function handleAssign(event: Event): void {
   const select = event.target
   if (!(select instanceof HTMLSelectElement)) {
@@ -119,6 +151,13 @@ function handleRestoreName(): void {
   emit('restoreName', file.id)
   renameOpen.value = false
 }
+
+function handleConvert(): void {
+  if (isConverting || conversionBusy) {
+    return
+  }
+  emit('convert', file.id)
+}
 </script>
 
 <template>
@@ -146,6 +185,10 @@ function handleRestoreName(): void {
       <div class="file-card__info">
         <p class="file-card__name">{{ finalName }}</p>
         <p class="file-card__meta">{{ typeLabel }} · {{ sizeLabel }}</p>
+        <p v-if="converted" class="file-card__conversion">
+          <span class="badge badge--ready">Convertido a PDF</span>
+          <span class="file-card__sizes">{{ conversionSizeLabel }}</span>
+        </p>
         <p v-if="nameChanged" class="file-card__renamed">
           Original: <span>{{ file.originalName }}</span> → Final:
           <strong>{{ finalName }}</strong>
@@ -157,6 +200,23 @@ function handleRestoreName(): void {
     <p v-if="previewNotice" class="file-card__notice">
       {{ previewNotice }}
     </p>
+
+    <p v-if="conversionNotice" class="file-card__notice">
+      {{ conversionNotice }}
+    </p>
+
+    <p v-if="pdfIsLarger" class="file-card__notice">
+      El PDF pesa más que la imagen original. Aun así se enviará solo el PDF.
+    </p>
+
+    <p v-if="conversionError" class="file-card__conversion-error" role="alert">
+      {{ conversionError }}
+    </p>
+
+    <div v-if="isConverting" class="file-card__progress" role="status">
+      <span class="file-card__spinner" aria-hidden="true"></span>
+      Convirtiendo a PDF…
+    </div>
 
     <div v-if="hasNameCollision" class="file-card__collision" role="status">
       <p>
@@ -191,6 +251,7 @@ function handleRestoreName(): void {
         :id="`assign-${file.id}`"
         class="select"
         :value="selectedSlot"
+        :disabled="isConverting"
         @change="handleAssign"
       >
         <option value="">Sin asignar</option>
@@ -209,6 +270,7 @@ function handleRestoreName(): void {
         v-if="showThumbnail"
         type="button"
         class="button button--ghost"
+        :disabled="isConverting"
         @click="requestPreview"
       >
         Ver
@@ -217,14 +279,34 @@ function handleRestoreName(): void {
         v-if="file.kind !== 'image' && file.objectUrl"
         type="button"
         class="button button--ghost"
+        :disabled="isConverting"
         @click="openFile"
       >
         Abrir
       </button>
       <button
+        v-if="canConvert"
+        type="button"
+        class="button button--ghost"
+        :disabled="isConverting || conversionBusy"
+        @click="handleConvert"
+      >
+        {{ isConverting ? 'Convirtiendo…' : 'Convertir a PDF' }}
+      </button>
+      <button
+        v-if="converted"
+        type="button"
+        class="button button--ghost"
+        :disabled="isConverting || undoDisabled"
+        @click="emit('undoConversion', file.id)"
+      >
+        Deshacer conversión
+      </button>
+      <button
         type="button"
         class="button button--ghost"
         :aria-expanded="renameOpen"
+        :disabled="isConverting"
         @click="renameOpen = !renameOpen"
       >
         {{ renameOpen ? 'Cerrar renombrado' : 'Renombrar' }}
@@ -232,6 +314,7 @@ function handleRestoreName(): void {
       <button
         type="button"
         class="button button--danger-ghost"
+        :disabled="isConverting"
         @click="emit('remove', file.id)"
       >
         Quitar

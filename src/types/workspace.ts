@@ -20,6 +20,27 @@ export type WorkFileKind = 'image' | 'pdf' | 'xml' | 'other'
  */
 export type WorkFileNameOrigin = 'original' | 'manual' | 'auto'
 
+/**
+ * Datos del archivo original que se conservan al convertir una imagen a PDF
+ * (Hito 6). Permiten deshacer la conversión sin volver a cargar el archivo.
+ */
+export interface WorkFileOriginalSnapshot {
+  /** Archivo original del sistema. */
+  file: File
+  /** Extensión en minúsculas y sin punto (`"jpg"`, `"png"`). */
+  extension: string
+  /** Tipo MIME original. */
+  mimeType: string
+  /** Tamaño original en bytes. */
+  size: number
+  /** Tipo lógico original. */
+  kind: WorkFileKind
+  /** Extensión del nombre final original, con punto. */
+  nameExtension: string
+  /** `true` si el original era HEIC/HEIF (no convertible en este hito). */
+  isHeic: boolean
+}
+
 /** Archivo cargado en el área de trabajo. */
 export interface WorkFile {
   /** Identificador estable durante la sesión. */
@@ -57,7 +78,29 @@ export interface WorkFile {
   isHeic: boolean
   /** Momento en que se agregó al área de trabajo. */
   addedAt: number
+  /**
+   * Datos del archivo original cuando este `WorkFile` representa un PDF
+   * convertido (Hito 6). `null` mientras no se haya convertido.
+   *
+   * Mientras exista, el tamaño y el contenido que cuentan para el ZIP son los
+   * del PDF; el original solo se conserva para poder deshacer.
+   */
+  convertedFrom: WorkFileOriginalSnapshot | null
 }
+
+/** Resultado de convertir una imagen a PDF. */
+export type ImageConversionResult =
+  | {
+      ok: true
+      fileId: string
+      /** Tamaño de la imagen antes de convertir. */
+      sizeBefore: number
+      /** Tamaño del PDF resultante. */
+      sizeAfter: number
+      /** El PDF pesa más que la imagen original (aviso suave). */
+      pdfIsLarger: boolean
+    }
+  | { ok: false; fileId: string; error: string }
 
 /** Datos mínimos para detectar duplicados (sin depender de `File`). */
 export interface FileIdentity {

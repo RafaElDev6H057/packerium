@@ -91,6 +91,14 @@ function handleAddSuffix(id: string): void {
   workspace.addSuffixToName(id)
 }
 
+async function handleConvert(id: string): Promise<void> {
+  await workspace.convertImageToPdf(id)
+}
+
+function handleUndoConversion(id: string): void {
+  workspace.undoConversion(id)
+}
+
 function handleRemove(id: string): void {
   const file = workspace.files.find((candidate) => candidate.id === id)
   if (!file) {
@@ -120,7 +128,8 @@ function dismissDuplicates(): void {
     <h2 id="workspace-title" class="card__title">Archivos de la entrega</h2>
     <p class="card__text">
       Agrega los archivos y asígnalos al documento que corresponda. La app no
-      adivina qué es cada archivo: tú lo eliges.
+      adivina qué es cada archivo: tú lo eliges. Si una imagen es una remisión
+      sellada, puedes convertirla a PDF desde su tarjeta.
     </p>
 
     <FilePicker @files="handleFiles" />
@@ -178,12 +187,18 @@ function dismissDuplicates(): void {
           :documents="documents"
           :rename-suggestions="renameSuggestions"
           :has-name-collision="collisionFileIds.has(file.id)"
+          :is-converting="workspace.convertingFileId === file.id"
+          :conversion-busy="workspace.isConversionBusy"
+          :conversion-error="workspace.conversionErrors[file.id] ?? ''"
+          :undo-disabled="workspace.zipGenerated"
           @assign="handleAssign"
           @remove="handleRemove"
           @preview="previewFile = $event"
           @rename="handleRename"
           @restore-name="handleRestoreName"
           @add-suffix="handleAddSuffix"
+          @convert="handleConvert"
+          @undo-conversion="handleUndoConversion"
         />
       </div>
 
@@ -199,12 +214,18 @@ function dismissDuplicates(): void {
             :documents="documents"
             :rename-suggestions="renameSuggestions"
             :has-name-collision="collisionFileIds.has(file.id)"
+            :is-converting="workspace.convertingFileId === file.id"
+            :conversion-busy="workspace.isConversionBusy"
+            :conversion-error="workspace.conversionErrors[file.id] ?? ''"
+            :undo-disabled="workspace.zipGenerated"
             @assign="handleAssign"
             @remove="handleRemove"
             @preview="previewFile = $event"
             @rename="handleRename"
             @restore-name="handleRestoreName"
             @add-suffix="handleAddSuffix"
+            @convert="handleConvert"
+            @undo-conversion="handleUndoConversion"
           />
         </div>
       </template>

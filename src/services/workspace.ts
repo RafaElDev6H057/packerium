@@ -93,6 +93,7 @@ export function createWorkFile(
     lastModified: file.lastModified,
     isHeic: isHeicFile(file.type, file.name),
     addedAt,
+    convertedFrom: null,
   }
 }
 

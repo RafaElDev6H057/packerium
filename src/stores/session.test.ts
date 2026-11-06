@@ -1,5 +1,5 @@
 import { createPinia, setActivePinia } from 'pinia'
-import { beforeEach, describe, expect, it } from 'vitest'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { useSessionStore } from './session'
 import { useWorkspaceStore } from './workspace'
@@ -162,5 +162,27 @@ describe('useSessionStore', () => {
     expect(workspace.files).toEqual([])
     expect(workspace.hasFiles).toBe(false)
     expect(session.progress?.ready).toBe(0)
+  })
+
+  it('libera el PDF convertido al cambiar de cliente', async () => {
+    const revoke = vi.spyOn(URL, 'revokeObjectURL').mockImplementation(() => {})
+    const session = useSessionStore()
+    const workspace = useWorkspaceStore()
+    session.selectClient('pipas-ledesma')
+
+    const result = workspace.addFiles([
+      makeFile('remision.jpg', 'image/jpeg'),
+    ])
+    await workspace.convertImageToPdf(
+      result.added[0]!.id,
+      async () => new Blob([new Uint8Array(5)], { type: 'application/pdf' }),
+    )
+    const pdfUrl = workspace.files[0]!.objectUrl
+
+    session.selectClient('dicom')
+
+    expect(workspace.files).toEqual([])
+    expect(revoke).toHaveBeenCalledWith(pdfUrl)
+    revoke.mockRestore()
   })
 })
