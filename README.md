@@ -17,7 +17,9 @@ suben documentos a ningún servidor.
       y cámara, tarjetas con miniatura/vista previa, asignación manual al
       documento del checklist, avisos de duplicados, HEIC y tamaño total. Sin
       persistencia.
-- [ ] Hito 4 — Renombrado mixto
+- [x] **Hito 4 — Renombrado mixto**: campo libre con la extensión fija,
+      sugerencias del JSON, restauración del nombre original y avisos de
+      colisiones con sufijo manual `(2)`, `(3)`… Sin persistencia.
 - [ ] Hito 5 — Lectura de XML (CFDI)
 - [ ] Hito 6 — Conversión imagen → PDF
 - [ ] Hito 7 — Correo editable
@@ -60,6 +62,7 @@ src/
     clients.ts         # carga + herencia de defaults
     checklist.ts       # lógica pura del checklist
     workspace.ts       # duplicados, tamaños, tipos y object URLs
+    naming.ts          # nombres finales, sanitización y sufijos
   stores/
     clients.ts         # configuración de clientes
     session.ts         # cliente actual + checklist (sin persistencia)
@@ -68,7 +71,8 @@ src/
     ClientSelect.vue   # desplegable de cliente
     WorkspacePanel.vue # alta de archivos y agrupación por asignación
     FilePicker.vue     # botones «Agregar archivos» y «Tomar foto»
-    FileCard.vue       # miniatura, datos, asignación y quitar
+    FileCard.vue       # miniatura, datos, renombrado, asignación y quitar
+    RenameField.vue    # campo de nombre, extensión fija y sugerencias
     ImagePreview.vue   # vista ampliada de una imagen
     SlotChecklist.vue  # avance + lista de documentos
     SlotItem.vue       # un documento (archivos y marca manual)
@@ -78,23 +82,29 @@ public/                # íconos PWA y favicon
 scripts/               # generador de íconos (sin dependencias)
 ```
 
-## Uso (Hito 3)
+## Uso (Hitos 3 y 4)
 
 1. Elige un cliente en el desplegable. Se cargan sus documentos y sus datos
    de correo.
 2. Usa **Agregar archivos** para elegir PDF, XML o imágenes, o **Tomar foto**
    para abrir la cámara. Puedes agregar archivos varias veces.
-3. Cada archivo aparece como tarjeta con su nombre original, tipo y tamaño.
+3. Cada archivo aparece como tarjeta con su nombre final, tipo y tamaño.
    En las imágenes, toca la miniatura para verla ampliada; los PDF, XML y otros
    archivos se abren en otra pestaña.
-4. En **¿Qué documento es?** asigna el archivo al documento que corresponda.
+4. Toca **Renombrar** para editar solo la base del nombre; la extensión queda
+   fija. Puedes escribir libremente o tocar una sugerencia (`FIRMA REM`,
+   `FIRMA FAC`, `FIRMA OC`, `REMISION`) y luego **Aceptar**. **Restaurar nombre
+   original** vuelve al nombre con el que llegó el archivo.
+5. En **¿Qué documento es?** asigna el archivo al documento que corresponda.
    Los que aún no clasificas quedan en **Sin asignar**.
-5. El checklist combina archivos y marcas manuales: un documento está listo si
+6. El checklist combina archivos y marcas manuales: un documento está listo si
    tiene al menos un archivo asignado o si lo marcaste a mano. Los avisos
-   (slot simple con varios archivos, documentos faltantes, total mayor a
-   25 MB) **nunca bloquean**.
-6. Si cambias de cliente con archivos o marcas, la app pide confirmación y
-   reinicia tanto el checklist como el área de trabajo.
+   (slot simple con varios archivos, documentos faltantes, nombres repetidos,
+   total mayor a 25 MB) **nunca bloquean**. Si dos nombres finales coinciden,
+   cada tarjeta ofrece **Agregar sufijo (2)** para el siguiente número libre.
+7. Si cambias de cliente con archivos o marcas, la app pide confirmación y
+   reinicia tanto el checklist como el área de trabajo, incluidos los nombres
+   editados.
 
 > Nada se guarda en el teléfono: al recargar la app se empieza de cero. Los
 > archivos no se suben a ningún servidor.
@@ -234,3 +244,27 @@ repositorio.
 - **Fuera de este hito**: renombrar, leer XML, convertir a PDF, correo editable,
   ZIP y emparejamiento OC ↔ remisión. `originalName` se conserva intacto para
   que el Hito 4 lo use como base.
+
+## Decisiones del Hito 4
+
+- **Nombre derivado**: `WorkFile` guarda `baseName`, `nameExtension` y
+  `nameOrigin`; el nombre final siempre se calcula con `finalNameOf` en
+  `src/services/naming.ts`. No se guarda un `finalName` que pueda quedar
+  desactualizado.
+- **La extensión es fija** y conserva su texto original (por ejemplo, `.JPG`).
+  El Hito 6 solo tendrá que cambiar `nameExtension` a `.pdf`.
+- **Solo se edita la base**: el usuario escribe libremente o elige una
+  sugerencia de `renameSuggestions`. La extensión se muestra al lado y no es
+  editable.
+- **Restaurar nombre original** recupera la base del `originalName` y conserva
+  la extensión actual; así no deshace por accidente una futura conversión a
+  PDF. `originalName` nunca se modifica.
+- **Validación permisiva pero explícita**: se rechazan nombres vacíos,
+  caracteres inválidos, caracteres de control, punto final y bases de más de
+  120 caracteres, con mensajes en español.
+- **Colisiones solo advierten**: se comparan todos los nombres finales sin
+  distinguir mayúsculas. La app no renombra sola; el usuario decide con
+  **Agregar sufijo (2)**, que busca el siguiente número libre (`(2)`, `(3)`…).
+- **Sin persistencia**: al cambiar de cliente se reinician archivos, nombres y
+  checklist.
+- No se agregaron dependencias.

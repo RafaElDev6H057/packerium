@@ -1,7 +1,7 @@
 # PROGRESS — Empaquetador de entregas
 
 > Seguimiento de los hitos de `AGENTS.md` (sección 14). Última revisión:
-> **5 de noviembre de 2026**, sobre la rama `main`, commit `90cfaa5`.
+> **6 de noviembre de 2026**, sobre la rama `main`, commit `86378d8`.
 >
 > Criterio de este documento: lo marcado como **Verificado** se comprobó en el
 > repositorio, en `package.json`/`package-lock.json` o ejecutando comandos. Lo
@@ -15,8 +15,8 @@
 | 1 | Scaffolding: Vite + Vue 3 + TS + Pinia + PWA, estructura, `clients.json`, tipos y validación | Completado |
 | 2 | Selección de cliente y checklist manual | Completado |
 | 3 | Carga de archivos y asignación a slots, miniaturas y vista de archivos | Completado |
-| 4 | Renombrado mixto | **Siguiente** |
-| 5 | Lectura de XML (CFDI) | No iniciado |
+| 4 | Renombrado mixto (texto libre + sugerencias, extensión fija y colisiones) | Completado |
+| 5 | Lectura de XML (CFDI) | **Siguiente** |
 | 6 | Conversión imagen → PDF | No iniciado |
 | 7 | Correo editable | No iniciado |
 | 8 | Generación de ZIP y compartir | No iniciado |
@@ -24,7 +24,7 @@
 | 10 | Ayuda SAT para JRC | No iniciado |
 | 11 | Pulido PWA, pruebas en dispositivo, README y despliegue | No iniciado |
 
-**Siguiente pendiente: Hito 4 — Renombrado mixto.**
+**Siguiente pendiente: Hito 5 — Lectura de XML (CFDI).**
 
 ### Verificación del Hito 2 (histórica)
 
@@ -54,8 +54,10 @@ El resumen del Hito 1 indicaba que en ese momento **no existía repositorio
 Git**. Eso ya no describe el estado actual: el repositorio está inicializado y
 el commit inicial `e5f8b2c` contiene el Hito 1 (además de `AGENTS.md`, README,
 configuración y assets iniciales). El commit `159ad2e` contiene únicamente los
-cambios del Hito 2 (15 archivos, +1223/−70); `d7beb8c` agrega este documento y
-`90cfaa5` contiene el Hito 3 (20 archivos, +1903/−88).
+cambios del Hito 2 (15 archivos, +1223/−70); `d7beb8c` agrega este documento,
+`90cfaa5` contiene el Hito 3 (20 archivos, +1903/−88), `a055337` actualiza este
+documento para el Hito 3, `0244693` limpia los avisos locales al cambiar de
+cliente y `86378d8` contiene el Hito 4 (13 archivos, +1085/−11).
 
 No es posible verificar desde el historial si el Hito 1 se desarrolló antes de
 inicializar Git; lo que sí queda confirmado es **qué archivos quedaron incluidos
@@ -403,7 +405,125 @@ Modificados:
 - `npm run preview`: **HTTP 200**.
 - Revisión visual a 360 px y prueba en Galaxy A33 real: **No verificada**.
 
-## 5. Decisiones técnicas vigentes
+## 5. Hito 4 — Renombrado mixto
+
+**Fecha:** 6 de noviembre de 2026. **Commit del código:** `86378d8`.
+
+### Resultado funcional
+
+Verificado en `src/components/`, `src/stores/workspace.ts` y
+`src/services/naming.ts`:
+
+- Cada tarjeta de archivo tiene un botón **Renombrar** que despliega un campo
+  de texto con la **base editable** y la **extensión fija** al lado. La
+  extensión no se puede escribir por accidente.
+- Las **sugerencias** vienen de `renameSuggestions` en `clients.json`
+  (`FIRMA REM`, `FIRMA FAC`, `FIRMA OC`, `REMISION` y las que se agreguen al
+  JSON). Se muestran como chips que hacen wrap y rellenan el campo, que sigue
+  siendo editable.
+- **Aceptar** valida y guarda; **Cancelar** descarta el borrador; **Restaurar
+  nombre original** devuelve la base original. La extensión actual se conserva
+  al restaurar, para no romper una futura conversión a PDF.
+- Al abrir el renombrado se enfoca el campo y se desplaza al centro de la
+  pantalla, para que el teclado del teléfono no tape las sugerencias ni el
+  botón Aceptar.
+- Cuando el nombre final difiere del original, la tarjeta muestra
+  `Original: x.jpg → Final: FIRMA REM.jpg`. El nombre final es el que aparece
+  como título de la tarjeta, en la vista ampliada y en los archivos listados
+  dentro de cada slot del checklist.
+- Se muestra un **aviso global** en el panel y un aviso en **cada tarjeta
+  implicada** cuando dos o más nombres finales coinciden sin distinguir
+  mayúsculas. La tarjeta ofrece **Agregar sufijo (2)**, que aplica el siguiente
+  sufijo libre (`(2)`, `(3)`…) sin renombrar en silencio.
+- Las colisiones son solo advertencias: no bloquean asignar, quitar ni seguir
+  trabajando. El bloqueo o resumen definitivo llegará con el ZIP (Hito 8).
+- Cambiar de cliente reinicia el área de trabajo completa, incluidos los
+  nombres editados. No se usa persistencia.
+
+### Modelo de nombres
+
+- `WorkFile.originalName` nunca se modifica.
+- Se agregaron `baseName`, `nameExtension` y `nameOrigin`:
+  - `baseName`: parte editable.
+  - `nameExtension`: extensión fija **con punto** y con las mayúsculas
+    originales (`".JPG"`). En el Hito 6 podrá cambiarse a `".pdf"`.
+  - `nameOrigin`: `original` | `manual` | `auto`. Hoy solo se usan los dos
+    primeros; `auto` queda reservado para el emparejamiento del Hito 9.
+- `WorkFile.extension` (minúsculas, sin punto) se conserva para la detección de
+  tipo y los íconos; no es la fuente del nombre final.
+- `finalNameOf(file)` en `src/services/naming.ts` es la única forma de derivar
+  el nombre final: `baseName + nameExtension`.
+
+### Validación y colisiones
+
+Funciones puras verificadas en `src/services/naming.ts`:
+
+- `splitFileName`: separa base y extensión; maneja varios puntos
+  (`remision.final.JPG`), nombres sin extensión y nombres que empiezan con
+  punto (`.gitignore`). Un punto final no se considera extensión.
+- `sanitizeBaseName`: quita espacios de los extremos y colapsa los repetidos.
+- `validateBaseName`: rechaza nombres vacíos, caracteres inválidos
+  (`/ \ : * ? " < > |`), caracteres de control, nombres terminados en punto y
+  bases de más de **120 caracteres**. Los mensajes están en español e indican
+  los caracteres encontrados.
+- `findNameCollisions`: compara nombres finales en minúsculas y devuelve solo
+  los grupos con dos o más archivos. Participan todos los archivos del área de
+  trabajo (hoy todos irían al ZIP).
+- `nextAvailableBaseName`: calcula el siguiente sufijo libre y respeta el
+  límite de longitud; si la base ya tenía `(n)`, continúa la numeración.
+
+### Archivos
+
+Nuevos en `86378d8`:
+
+- `src/services/naming.ts` y `src/services/naming.test.ts`.
+- `src/components/RenameField.vue`.
+
+Modificados:
+
+- `src/types/workspace.ts` (`WorkFileNameOrigin` y los campos nuevos).
+- `src/services/workspace.ts` (`createWorkFile` inicializa base, extensión y
+  origen).
+- `src/stores/workspace.ts` (`renameFile`, `restoreOriginalName`,
+  `addSuffixToName`, `nameCollisions`, `collidingFileIds`).
+- `src/stores/workspace.test.ts`.
+- `src/components/FileCard.vue`, `WorkspacePanel.vue`, `SlotItem.vue` e
+  `ImagePreview.vue`.
+- `src/App.vue` (subtítulo del hito).
+- `src/assets/styles/main.css` (campo de texto, chips, avisos y acciones de
+  renombrado).
+
+### Verificación del Hito 4
+
+- `npm run test:run`: **7 archivos de prueba, 87 pruebas, todas en verde**
+  (se agregaron 22: 17 de `naming.test.ts` y 5 del store de renombrado).
+- `npm run build`: **sin errores** (`vue-tsc --noEmit` + `vite build`); la PWA
+  generó el service worker y precacheó 16 entradas.
+- `npm run lint`: **sin hallazgos**.
+- `npm run preview -- --port 4175`: respondió **HTTP 200**.
+- Revisión visual a 360 px y prueba en un Galaxy A33 real: **No verificada**
+  desde el repositorio (no hay captura ni registro).
+
+### Decisiones del Hito 4
+
+- El nombre final **no se guarda**: se deriva con `finalNameOf` para que el
+  Hito 6 (extensión `.pdf`) y el Hito 9 (nombres automáticos) solo actualicen
+  los campos de entrada.
+- La extensión conserva su texto original (incluidas mayúsculas) porque la
+  app no debe cambiar el nombre del archivo más de lo que el usuario pide.
+- El sufijo se aplica **solo cuando el usuario toca el botón**; la app nunca
+  renombra ni resuelve colisiones por su cuenta.
+- Restaurar el nombre original cambia solo la base y deja la extensión actual;
+  así una imagen convertida a PDF no vuelve a `.jpg` por accidente.
+- Las colisiones se calculan sobre **todos** los archivos del área de trabajo,
+  no solo los asignados, porque hoy no hay una decisión de exclusión para el
+  ZIP.
+- Los chips de sugerencias son botones de al menos 44 px y hacen wrap; el
+  formulario usa una fila flexible con `min-width: 0` para no provocar scroll
+  horizontal a 360 px.
+- No se agregaron dependencias.
+
+## 6. Decisiones técnicas vigentes
 
 Estas convenciones deben respetarse en los hitos siguientes:
 
@@ -449,16 +569,23 @@ Estas convenciones deben respetarse en los hitos siguientes:
     ficticios; nunca documentos fiscales ni correos reales.
 17. **Antes de cerrar un hito**: `npm run build` sin errores y `npm run lint`
     limpio. Commits pequeños y descriptivos.
+18. **Nombres de archivo**: `WorkFile` guarda `baseName`, `nameExtension` y
+    `nameOrigin`; el nombre final **siempre** se deriva con `finalNameOf`
+    (`baseName + nameExtension`) y nunca se guarda por separado. El usuario solo
+    edita la base. Las colisiones se comparan sin distinguir mayúsculas sobre
+    todos los archivos del área y solo advierten; el sufijo `(2)`, `(3)`… se
+    aplica cuando el usuario lo pide.
 
-## 6. Limitaciones y pendientes conocidos
+## 7. Limitaciones y pendientes conocidos
 
-- Los archivos del área de trabajo **todavía no se renombran**: se conserva el
-  nombre original (`originalName`). El renombrado mixto es el Hito 4.
 - **HEIC/HEIF** se detecta y se conserva, pero no se previsualiza; la
   conversión y el manejo fino de imágenes llegan en el Hito 6.
 - El aviso de **25 MB** es solo informativo: el ZIP y el compartir son el
   Hito 8. Tampoco hay todavía lectura de XML, correo editable, emparejamiento
   OC ↔ remisión ni ayuda SAT.
+- **Colisiones de nombres**: hoy solo se advierten y el usuario aplica el
+  sufijo manualmente. El resumen previo y el bloqueo/validación final del ZIP
+  llegan en el Hito 8.
 - **Correo editable**: pendiente para el Hito 7. Hoy Para, CC y Asunto son de
   solo lectura.
 - **Sustitución de `{uuidSuffix}` en el asunto**: pendiente para el Hito 5.
@@ -467,18 +594,20 @@ Estas convenciones deben respetarse en los hitos siguientes:
   JSON, pero la interfaz todavía no la usa.
 - Los **avisos de configuración** se muestran de forma global; incluyen, por
   ejemplo, clientes con `to` vacío aunque no sea el cliente activo.
-- **Hitos 4 a 11 no iniciados**: no hay renombrado, lectura de XML, conversión
+- **Hitos 5 a 11 no iniciados**: no hay lectura de XML, conversión
   imagen → PDF, correo editable, ZIP, emparejamiento OC ↔ remisión ni ayuda
   SAT.
-- La revisión visual del Hito 2 a 360 × 800, la del Hito 3 a 360 px y las
-  pruebas en un Galaxy A33 real: **No verificado** desde el repositorio.
+- La revisión visual del Hito 2 a 360 × 800, la del Hito 3 a 360 px, la del
+  Hito 4 a 360 px y las pruebas en un Galaxy A33 real: **No verificado** desde
+  el repositorio.
 - Los archivos y sus object URLs **no sobreviven a una recarga** (decisión de
-  cero persistencia); al recargar hay que volver a cargarlos.
+  cero persistencia); al recargar hay que volver a cargarlos. Los nombres
+  editados tampoco se persisten.
 - La afirmación del Hito 1 sobre haber trabajado sin repositorio Git no se
   puede comprobar retroactivamente; solo se verificó el contenido de los
   commits actuales.
 
-## 7. Comandos útiles
+## 8. Comandos útiles
 
 ```bash
 npm install                  # instalar dependencias
@@ -506,7 +635,7 @@ git log --oneline --stat
 git status --short
 ```
 
-## 8. Instrucciones de mantenimiento de este documento
+## 9. Instrucciones de mantenimiento de este documento
 
 Al terminar cada hito:
 
