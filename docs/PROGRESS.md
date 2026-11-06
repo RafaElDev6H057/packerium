@@ -1,7 +1,7 @@
 # PROGRESS — Empaquetador de entregas
 
 > Seguimiento de los hitos de `AGENTS.md` (sección 14). Última revisión:
-> **5 de noviembre de 2026**, sobre la rama `main`, commit `159ad2e`.
+> **5 de noviembre de 2026**, sobre la rama `main`, commit `90cfaa5`.
 >
 > Criterio de este documento: lo marcado como **Verificado** se comprobó en el
 > repositorio, en `package.json`/`package-lock.json` o ejecutando comandos. Lo
@@ -14,8 +14,8 @@
 | --- | --- | --- |
 | 1 | Scaffolding: Vite + Vue 3 + TS + Pinia + PWA, estructura, `clients.json`, tipos y validación | Completado |
 | 2 | Selección de cliente y checklist manual | Completado |
-| 3 | Carga de archivos y asignación a slots, miniaturas y vista de archivos | **Siguiente** |
-| 4 | Renombrado mixto | No iniciado |
+| 3 | Carga de archivos y asignación a slots, miniaturas y vista de archivos | Completado |
+| 4 | Renombrado mixto | **Siguiente** |
 | 5 | Lectura de XML (CFDI) | No iniciado |
 | 6 | Conversión imagen → PDF | No iniciado |
 | 7 | Correo editable | No iniciado |
@@ -24,9 +24,9 @@
 | 10 | Ayuda SAT para JRC | No iniciado |
 | 11 | Pulido PWA, pruebas en dispositivo, README y despliegue | No iniciado |
 
-**Siguiente pendiente: Hito 3 — Carga de archivos y asignación a slots.**
+**Siguiente pendiente: Hito 4 — Renombrado mixto.**
 
-### Verificación realizada al crear este documento
+### Verificación del Hito 2 (histórica)
 
 - `npm run test:run`: **4 archivos de prueba, 36 pruebas, todas en verde**.
 - `npm run build`: **sin errores** (`vue-tsc --noEmit` + `vite build`); la PWA
@@ -37,13 +37,25 @@
 - Historial: `e5f8b2c` (*Initial commit*) y `159ad2e` (*Hito 2: selección de
   cliente y checklist manual*).
 
+### Verificación del Hito 3
+
+- `npm run test:run`: **6 archivos de prueba, 65 pruebas, todas en verde**.
+- `npm run build`: **sin errores** (`vue-tsc --noEmit` + `vite build`); la PWA
+  generó el service worker y precacheó 16 entradas.
+- `npm run lint`: **sin hallazgos**.
+- `npm run preview`: respondió **HTTP 200** en `http://localhost:4174/` (el
+  puerto 4173 estaba ocupado por una instancia de preview anterior).
+- Revisión visual a 360 px y prueba en un Galaxy A33 real: **No verificada**
+  desde el repositorio (no hay captura ni registro).
+
 ### Aclaración sobre el historial Git
 
 El resumen del Hito 1 indicaba que en ese momento **no existía repositorio
 Git**. Eso ya no describe el estado actual: el repositorio está inicializado y
 el commit inicial `e5f8b2c` contiene el Hito 1 (además de `AGENTS.md`, README,
 configuración y assets iniciales). El commit `159ad2e` contiene únicamente los
-cambios del Hito 2 (15 archivos, +1223/−70).
+cambios del Hito 2 (15 archivos, +1223/−70); `d7beb8c` agrega este documento y
+`90cfaa5` contiene el Hito 3 (20 archivos, +1903/−88).
 
 No es posible verificar desde el historial si el Hito 1 se desarrolló antes de
 inicializar Git; lo que sí queda confirmado es **qué archivos quedaron incluidos
@@ -287,18 +299,123 @@ Verificado en `calculateProgress`:
 - El avance cuenta documentos, no archivos.
 - No se agregaron dependencias.
 
-## 4. Decisiones técnicas vigentes
+## 4. Hito 3 — Carga de archivos y asignación a slots
+
+**Fecha:** 5 de noviembre de 2026. **Commit del código:** `90cfaa5`.
+
+### Resultado funcional
+
+Verificado en `src/App.vue`, `src/components/` y `src/stores/workspace.ts`:
+
+- **Agregar archivos** abre el selector del sistema (`<input type="file">`
+  múltiple, `accept` amplio para PDF, XML e imágenes). **Tomar foto** usa
+  `accept="image/*"` con `capture="environment"`. Se puede agregar en varias
+  tandas y los archivos se acumulan.
+- Cada archivo aparece en una **tarjeta** con el nombre original intacto, el
+  tipo (MIME o extensión) y el tamaño legible (`512 B`, `1.5 MB`…).
+- **Imágenes:** miniatura con object URL. Al tocarla se abre una vista ampliada
+  en un modal que se cierra con el botón **Cerrar**, tocando el fondo o con
+  `Escape`. Las fotos **HEIC/HEIF** no se intentan renderizar: muestran un
+  ícono genérico y un aviso claro.
+- **PDF, XML y otros:** botón **Abrir** que usa el object URL en una pestaña
+  nueva (`noopener,noreferrer`).
+- **Asignación manual** con el desplegable «¿Qué documento es?». Los archivos
+  pendientes quedan en la sección **Sin asignar**; los clasificados, en
+  **Asignados**. La asignación se puede quitar desde el mismo desplegable.
+- **Checklist integrado:** un documento está listo si tiene archivos asignados
+  **o** una marca manual. Cada slot muestra los nombres de sus archivos. Un
+  slot simple con más de un archivo solo muestra un aviso.
+- **Cambio de cliente:** si hay archivos o marcas, se pide confirmación; al
+  aceptar se reinician el checklist y el área de trabajo (liberando los object
+  URLs).
+- **Duplicados:** mismo nombre + tamaño + fecha de modificación se omite y se
+  avisa con la lista de nombres. No se duplica en silencio.
+- **Tamaño total:** si supera 25 MB se muestra un aviso suave, sin bloquear.
+- **Quitar archivo:** pide confirmación y libera el object URL.
+- Cero persistencia: no se usa `localStorage`, `sessionStorage` ni `indexedDB`.
+
+### Archivos
+
+Nuevos en el commit `90cfaa5`:
+
+- `src/types/workspace.ts` (`WorkFile`, `WorkFileKind`, `FileIdentity`,
+  `AddFilesResult`).
+- `src/services/workspace.ts` y `src/services/workspace.test.ts`.
+- `src/stores/workspace.ts` y `src/stores/workspace.test.ts`.
+- `src/components/FilePicker.vue`, `FileCard.vue`, `ImagePreview.vue` y
+  `WorkspacePanel.vue`.
+
+Modificados:
+
+- `src/App.vue` (integra el panel de archivos y actualiza el subtítulo).
+- `src/components/ClientSelect.vue` (confirmación también por archivos).
+- `src/components/SlotChecklist.vue` y `SlotItem.vue` (archivos, marcas y
+  avisos por slot).
+- `src/stores/session.ts` y `src/stores/session.test.ts`.
+- `src/services/checklist.ts` y `src/services/checklist.test.ts`.
+- `src/types/checklist.ts`.
+- `src/assets/styles/main.css` (botones, tarjetas, modal, grupos y avisos).
+- `README.md`.
+
+### Modelo y decisiones
+
+- `WorkFile` guarda `id`, `File` original, `originalName`, `mimeType`, `size`,
+  `extension`, `kind`, `objectUrl`, `slotKey`, `lastModified`, `isHeic` y
+  `addedAt`. Todo en memoria.
+- **La asignación vive en `WorkFile.slotKey`**, no en `SlotEntry.fileId`. Hay
+  una sola fuente de verdad; `SlotEntry.fileId` queda reservado y en `null`.
+  Esto reemplaza la idea provisional anotada al cerrar el Hito 2.
+- `calculateProgress(documents, state, assignedCounts)` suma archivos y marcas:
+  `count = assignedCount + manualCount`; `ready = count > 0`. Un slot múltiple
+  sigue listo desde su primer elemento (archivo o marca).
+- **Slots múltiples:** el contador muestra primero los archivos asignados y
+  además las marcas manuales. Los botones **− / +** solo ajustan marcas
+  manuales; nunca borran archivos. Se conserva el control porque no rompe la
+  coherencia y sigue siendo útil para documentos sin archivo.
+- **Slots simples:** el checkbox ahora significa «marcar como listo sin
+  archivo». Marcar o desmarcar no asigna ni elimina archivos.
+- **Duplicados:** `findDuplicateFile` compara nombre, tamaño y `lastModified`.
+  Los duplicados del mismo lote y de lotes anteriores se omiten.
+- **Object URLs:** uno por archivo, con `loading="lazy"` y `decoding="async"`.
+  Se revocan al quitar el archivo, al reiniciar el área de trabajo y al cambiar
+  de cliente. No se usa base64.
+- **HEIC/HEIF:** se detectan por extensión o MIME; no se fuerza la vista
+  previa. El archivo se conserva para los hitos de conversión/ZIP.
+- El aviso de **25 MB** (`ATTACHMENT_WARNING_BYTES`) es informativo; el ZIP
+  todavía no existe (Hito 8).
+- `originalName` no se modifica: es la base para el renombrado del Hito 4.
+
+### Pruebas y verificación
+
+- Se agregaron **29 pruebas** (de 36 a 65 en total):
+  - `src/services/workspace.test.ts` (16): extensión, detección de tipo,
+    HEIC, formato de tamaño, construcción de `WorkFile`, duplicados,
+    asignaciones/totales y «listo».
+  - `src/stores/workspace.test.ts` (7): alta, duplicados en lote y contra
+    existentes, quitar + `revokeObjectURL`, asignar/desasignar y reinicio.
+  - `src/services/checklist.test.ts` (+3): listo solo por archivo, combinación
+    archivo + marca y conteos inválidos.
+  - `src/stores/session.test.ts` (+3): avance con archivos, combinación con
+    marcas y reinicio del área de trabajo al cambiar de cliente.
+- `npm run test:run`: **6 archivos, 65 pruebas en verde**.
+- `npm run build`: **sin errores**; PWA con 16 entradas precacheadas.
+- `npm run lint`: **sin hallazgos**.
+- `npm run preview`: **HTTP 200**.
+- Revisión visual a 360 px y prueba en Galaxy A33 real: **No verificada**.
+
+## 5. Decisiones técnicas vigentes
 
 Estas convenciones deben respetarse en los hitos siguientes:
 
 1. **Mobile-first estricto**: diseñar para 360–412 px; escritorio solo debe
    mantenerse usable. Objetivos táctiles de al menos 44 px (el checklist usa
-   48 px para − / + y 56 px de alto para el renglón).
+   48 px para − / + y conserva un renglón amplio; las tarjetas de archivo usan
+   botones de 44–54 px).
 2. **Una sola pantalla vertical tipo wizard**, con tarjetas grandes; sin tablas
    ni arrastrar y soltar. Sin scroll horizontal.
 3. **CSS propio con variables** (claro/oscuro), sin framework de UI.
-4. **Vue 3 con `<script setup>` + TypeScript + Pinia**. Stores de sesión y de
-   configuración separados.
+4. **Vue 3 con `<script setup>` + TypeScript + Pinia**. Stores separados para
+   configuración, sesión (cliente/checklist) y área de trabajo (archivos).
 5. **Lógica pura fuera de la UI**: `src/services/` no depende de Vue ni Pinia y
    devuelve estado nuevo sin mutar. Los componentes solo orquestan.
 6. **Sin backend, sin base de datos y sin persistencia obligatoria**. Prioridad
@@ -310,33 +427,38 @@ Estas convenciones deben respetarse en los hitos siguientes:
    `zipNameTemplate`; `showSatHelper` es `false` salvo que el cliente lo active.
 9. **Checklist manual y permisivo**: la app no adivina qué archivo es cada cosa;
    el usuario asigna. `required` solo advierte y nunca bloquea el ZIP.
-10. **`SlotEntry.fileId` es el punto de extensión para el Hito 3**. Mantener la
-    forma `{ id, fileId }` y la regla «un slot múltiple está listo desde su
-    primer elemento».
-11. **Plantillas**: variables admitidas `{uuidSuffix}`, `{uuid}`,
+10. **La asignación de archivos vive en `WorkFile.slotKey`** (store
+    `workspace`). `SlotEntry` conserva solo marcas manuales y su `fileId` queda
+    reservado. `calculateProgress` recibe los conteos asignados y aplica
+    «listo = archivos asignados + marcas manuales > 0».
+11. **Los archivos no se duplican en silencio**: mismo nombre, tamaño y
+    `lastModified` se omiten con aviso. Los object URLs se crean uno por
+    archivo y se revocan al quitarlo, reiniciar el área o cambiar de cliente.
+12. **Plantillas**: variables admitidas `{uuidSuffix}`, `{uuid}`,
     `{rfcEmisor}`, `{rfcReceptor}` y `{clientName}`; `{pairedBaseName}` solo en
     `autoRenameTemplate`. El asunto editado a mano no debe sobrescribirse en
     recálculos posteriores (se implementará en el Hito 7).
-12. **Textos visibles en español (México)**; nombres técnicos y comentarios
+13. **Textos visibles en español (México)**; nombres técnicos y comentarios
     internos pueden ir en inglés.
-13. **PWA estática con HTTPS**. `VITE_BASE_PATH` controla la subruta de Vite y
+14. **PWA estática con HTTPS**. `VITE_BASE_PATH` controla la subruta de Vite y
     del manifest. El service worker usa `autoUpdate`.
-14. **Dependencias mínimas y justificadas**. Las librerías pesadas previstas
+15. **Dependencias mínimas y justificadas**. Las librerías pesadas previstas
     (`pdf-lib`, `fflate`) deben cargarse con import dinámico cuando se usen.
-15. **Pruebas unitarias con Vitest para lógica pura** (validación, checklist,
+16. **Pruebas unitarias con Vitest para lógica pura** (validación, checklist,
     CFDI, plantillas, renombrado, colisiones y emparejamiento). Usar fixtures
     ficticios; nunca documentos fiscales ni correos reales.
-16. **Antes de cerrar un hito**: `npm run build` sin errores y `npm run lint`
+17. **Antes de cerrar un hito**: `npm run build` sin errores y `npm run lint`
     limpio. Commits pequeños y descriptivos.
 
-## 5. Limitaciones y pendientes conocidos
+## 6. Limitaciones y pendientes conocidos
 
-- Las marcas actuales son **manuales**: no representan archivos reales ni
-  tienen miniatura, vista previa, renombrado ni conversión.
-- **Hito 3**: al integrar archivos hay que asignar `fileId` a `SlotEntry`,
-  mantener `calculateProgress` y la regla «múltiple listo desde el primer
-  elemento», y decidir/documentar cómo conviven las marcas manuales con los
-  archivos asignados.
+- Los archivos del área de trabajo **todavía no se renombran**: se conserva el
+  nombre original (`originalName`). El renombrado mixto es el Hito 4.
+- **HEIC/HEIF** se detecta y se conserva, pero no se previsualiza; la
+  conversión y el manejo fino de imágenes llegan en el Hito 6.
+- El aviso de **25 MB** es solo informativo: el ZIP y el compartir son el
+  Hito 8. Tampoco hay todavía lectura de XML, correo editable, emparejamiento
+  OC ↔ remisión ni ayuda SAT.
 - **Correo editable**: pendiente para el Hito 7. Hoy Para, CC y Asunto son de
   solo lectura.
 - **Sustitución de `{uuidSuffix}` en el asunto**: pendiente para el Hito 5.
@@ -345,16 +467,18 @@ Estas convenciones deben respetarse en los hitos siguientes:
   JSON, pero la interfaz todavía no la usa.
 - Los **avisos de configuración** se muestran de forma global; incluyen, por
   ejemplo, clientes con `to` vacío aunque no sea el cliente activo.
-- **Hitos 3 a 11 no iniciados**: no hay carga de archivos, asignación real,
-  renombrado, lectura de XML, conversión imagen → PDF, correo editable, ZIP,
-  emparejamiento OC ↔ remisión ni ayuda SAT.
-- La revisión visual del Hito 2 a 360 × 800 y las pruebas en un Galaxy A33
-  real: **No verificado** desde el repositorio.
+- **Hitos 4 a 11 no iniciados**: no hay renombrado, lectura de XML, conversión
+  imagen → PDF, correo editable, ZIP, emparejamiento OC ↔ remisión ni ayuda
+  SAT.
+- La revisión visual del Hito 2 a 360 × 800, la del Hito 3 a 360 px y las
+  pruebas en un Galaxy A33 real: **No verificado** desde el repositorio.
+- Los archivos y sus object URLs **no sobreviven a una recarga** (decisión de
+  cero persistencia); al recargar hay que volver a cargarlos.
 - La afirmación del Hito 1 sobre haber trabajado sin repositorio Git no se
   puede comprobar retroactivamente; solo se verificó el contenido de los
   commits actuales.
 
-## 6. Comandos útiles
+## 7. Comandos útiles
 
 ```bash
 npm install                  # instalar dependencias
@@ -382,7 +506,7 @@ git log --oneline --stat
 git status --short
 ```
 
-## 7. Instrucciones de mantenimiento de este documento
+## 8. Instrucciones de mantenimiento de este documento
 
 Al terminar cada hito:
 
