@@ -1,0 +1,23 @@
+# Dependencias
+node_modules/
+
+# Build y artefactos
+dist/
+dev-dist/
+*.local
+
+# Caché de herramientas
+.vite/
+node_modules/.tmp/
+coverage/
+
+# Editores / sistema
+.DS_Store
+.idea/
+.vscode/*
+!.vscode/extensions.json
+*.sw?
+
+# Logs
+*.log
+npm-debug.log*

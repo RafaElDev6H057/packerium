@@ -1,0 +1,307 @@
+import { describe, expect, it } from 'vitest'
+
+import rawConfig from '@/data/clients.json'
+
+import { loadClientsConfig } from './clients'
+import { parseClientsConfig } from './validation'
+
+/** Configuración mínima válida para las pruebas (fixtures ficticios, sin datos reales). */
+function createConfig(overrides: Record<string, unknown> = {}): unknown {
+  return {
+    version: 1,
+    defaults: {
+      cc: ['cc@example.com'],
+      subjectTemplate: 'BARLET - {uuidSuffix}',
+      body: '',
+      zipNameTemplate: '{uuidSuffix}',
+    },
+    renameSuggestions: ['REMISION'],
+    satVerifyUrl: 'https://verificacfdi.facturaelectronica.sat.gob.mx/',
+    clients: [
+      {
+        id: 'acme',
+        name: 'Acme',
+        to: ['para@example.com'],
+        documents: [{ key: 'factura', label: 'Factura' }],
+      },
+    ],
+    ...overrides,
+  }
+}
+
+function expectValid(input: unknown) {
+  const result = parseClientsConfig(input)
+  if (!result.ok) {
+    throw new Error(`Se esperaba una configuración válida:\n${result.errors.join('\n')}`)
+  }
+  return result
+}
+
+function expectInvalid(input: unknown) {
+  const result = parseClientsConfig(input)
+  if (result.ok) {
+    throw new Error('Se esperaba una configuración inválida, pero pasó la validación.')
+  }
+  return result
+}
+
+describe('parseClientsConfig', () => {
+  it('acepta el clients.json real del proyecto', () => {
+    const result = expectValid(rawConfig)
+
+    expect(result.config.clients.map((client) => client.id)).toEqual([
+      'pipas-ledesma',
+      'ossa',
+      'dicom',
+      'jrc',
+    ])
+  })
+
+  it('normaliza los valores por defecto de los documentos', () => {
+    const result = expectValid(createConfig())
+    const document = result.config.clients[0]?.documents[0]
+
+    expect(document).toMatchObject({
+      key: 'factura',
+      kind: 'other',
+      required: true,
+      multiple: false,
+      isCfdiSource: false,
+    })
+  })
+
+  it('infiere kind "xml" cuando isCfdiSource es true', () => {
+    const config = createConfig({
+      clients: [
+        {
+          id: 'acme',
+          name: 'Acme',
+          to: ['para@example.com'],
+          documents: [
+            { key: 'xml', label: 'XML', isCfdiSource: true },
+            { key: 'factura', label: 'Factura' },
+          ],
+        },
+      ],
+    })
+
+    const result = expectValid(config)
+    expect(result.config.clients[0]?.documents[0]?.kind).toBe('xml')
+  })
+
+  it('rechaza una versión distinta de 1', () => {
+    const result = expectInvalid(createConfig({ version: 2 }))
+    expect(result.errors).toContain('"version" debe ser 1.')
+  })
+
+  it('rechaza ids de cliente repetidos', () => {
+    const config = createConfig({
+      clients: [
+        {
+          id: 'acme',
+          name: 'Acme',
+          to: ['para@example.com'],
+          documents: [{ key: 'factura', label: 'Factura' }],
+        },
+        {
+          id: 'acme',
+          name: 'Acme duplicado',
+          to: ['otro@example.com'],
+          documents: [{ key: 'factura', label: 'Factura' }],
+        },
+      ],
+    })
+
+    const result = expectInvalid(config)
+    expect(result.errors.join(' ')).toContain('está repetido')
+  })
+
+  it('rechaza correos inválidos', () => {
+    const config = createConfig({
+      clients: [
+        {
+          id: 'acme',
+          name: 'Acme',
+          to: ['no-es-un-correo'],
+          documents: [{ key: 'factura', label: 'Factura' }],
+        },
+      ],
+    })
+
+    const result = expectInvalid(config)
+    expect(result.errors.join(' ')).toContain('correo inválido')
+  })
+
+  it('rechaza un defaults.cc vacío (el CC siempre está presente)', () => {
+    const config = createConfig({
+      defaults: {
+        cc: [],
+        subjectTemplate: 'BARLET - {uuidSuffix}',
+        body: '',
+        zipNameTemplate: '{uuidSuffix}',
+      },
+    })
+
+    const result = expectInvalid(config)
+    expect(result.errors.join(' ')).toContain('defaults.cc')
+  })
+
+  it('rechaza variables de plantilla desconocidas', () => {
+    const config = createConfig({
+      defaults: {
+        cc: ['cc@example.com'],
+        subjectTemplate: 'BARLET - {uuidSuffix} {cliente}',
+        body: '',
+        zipNameTemplate: '{uuidSuffix}',
+      },
+    })
+
+    const result = expectInvalid(config)
+    expect(result.errors.join(' ')).toContain('{cliente}')
+  })
+
+  it('exige que pairsWith apunte a un documento existente', () => {
+    const config = createConfig({
+      clients: [
+        {
+          id: 'acme',
+          name: 'Acme',
+          to: ['para@example.com'],
+          documents: [
+            {
+              key: 'remision',
+              label: 'Remisiones',
+              multiple: true,
+              pairsWith: 'oc',
+              autoRenameTemplate: 'Remision {pairedBaseName}',
+            },
+          ],
+        },
+      ],
+    })
+
+    const result = expectInvalid(config)
+    expect(result.errors.join(' ')).toContain('"oc"')
+  })
+
+  it('rechaza autoRenameTemplate sin pairsWith', () => {
+    const config = createConfig({
+      clients: [
+        {
+          id: 'acme',
+          name: 'Acme',
+          to: ['para@example.com'],
+          documents: [
+            {
+              key: 'remision',
+              label: 'Remisión',
+              autoRenameTemplate: 'Remision {pairedBaseName}',
+            },
+          ],
+        },
+      ],
+    })
+
+    const result = expectInvalid(config)
+    expect(result.errors.join(' ')).toContain('autoRenameTemplate requiere pairsWith')
+  })
+
+  it('rechaza claves de documento repetidas dentro de un cliente', () => {
+    const config = createConfig({
+      clients: [
+        {
+          id: 'acme',
+          name: 'Acme',
+          to: ['para@example.com'],
+          documents: [
+            { key: 'factura', label: 'Factura' },
+            { key: 'factura', label: 'Factura repetida' },
+          ],
+        },
+      ],
+    })
+
+    const result = expectInvalid(config)
+    expect(result.errors.join(' ')).toContain('está repetida')
+  })
+
+  it('avisa (sin bloquear) cuando un cliente no tiene destinatarios', () => {
+    const config = createConfig({
+      clients: [
+        {
+          id: 'acme',
+          name: 'Acme',
+          to: [],
+          documents: [{ key: 'factura', label: 'Factura' }],
+        },
+      ],
+    })
+
+    const result = expectValid(config)
+    expect(result.warnings.join(' ')).toContain('destinatarios')
+  })
+
+  it('no lanza con entradas que no son objetos', () => {
+    expect(parseClientsConfig(null).ok).toBe(false)
+    expect(parseClientsConfig('texto').ok).toBe(false)
+    expect(parseClientsConfig([]).ok).toBe(false)
+  })
+})
+
+describe('loadClientsConfig', () => {
+  it('resuelve la herencia de defaults', () => {
+    const result = loadClientsConfig(rawConfig)
+    if (!result.ok) {
+      throw new Error(result.errors.join('\n'))
+    }
+
+    const ossa = result.data.clients.find((client) => client.id === 'ossa')
+    expect(ossa).toMatchObject({
+      cc: ['yopongotambien@gmail.com'],
+      subjectTemplate: 'BARLET - {uuidSuffix}',
+      body: '',
+      zipNameTemplate: '{uuidSuffix}',
+      showSatHelper: false,
+    })
+  })
+
+  it('respeta los valores propios del cliente', () => {
+    const result = loadClientsConfig(rawConfig)
+    if (!result.ok) {
+      throw new Error(result.errors.join('\n'))
+    }
+
+    const pipas = result.data.clients.find((client) => client.id === 'pipas-ledesma')
+    expect(pipas?.to).toEqual(['yolopongoeneljson@gmail.com'])
+    expect(pipas?.cc).toEqual(['yopongotambien@gmail.com'])
+  })
+
+  it('marca la ayuda SAT solo en JRC', () => {
+    const result = loadClientsConfig(rawConfig)
+    if (!result.ok) {
+      throw new Error(result.errors.join('\n'))
+    }
+
+    const withHelper = result.data.clients
+      .filter((client) => client.showSatHelper)
+      .map((client) => client.id)
+
+    expect(withHelper).toEqual(['jrc'])
+  })
+
+  it('configura el emparejamiento OC ↔ remisión en OSSA', () => {
+    const result = loadClientsConfig(rawConfig)
+    if (!result.ok) {
+      throw new Error(result.errors.join('\n'))
+    }
+
+    const ossa = result.data.clients.find((client) => client.id === 'ossa')
+    const remision = ossa?.documents.find((document) => document.key === 'remision')
+
+    expect(remision).toMatchObject({
+      multiple: true,
+      pairsWith: 'oc',
+      autoRenameTemplate: 'Remision {pairedBaseName}',
+    })
+  })
+})
