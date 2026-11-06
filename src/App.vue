@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import CfdiInfoPanel from '@/components/CfdiInfoPanel.vue'
 import ClientSelect from '@/components/ClientSelect.vue'
 import EmailPreview from '@/components/EmailPreview.vue'
 import SlotChecklist from '@/components/SlotChecklist.vue'
@@ -15,7 +16,7 @@ const session = useSessionStore()
     <header class="app__header">
       <p class="app__eyebrow">Empaquetador</p>
       <h1 class="app__title">Entregas listas para enviar</h1>
-      <p class="app__subtitle">Hito 4 · Renombrado de archivos</p>
+      <p class="app__subtitle">Hito 5 · Lectura del XML (CFDI)</p>
     </header>
 
     <main class="app__main">
@@ -41,6 +42,7 @@ const session = useSessionStore()
 
         <template v-if="session.currentClient">
           <WorkspacePanel />
+          <CfdiInfoPanel />
           <SlotChecklist />
           <EmailPreview />
         </template>

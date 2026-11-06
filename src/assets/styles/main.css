@@ -989,6 +989,154 @@ button.file-card__thumb {
   font-weight: 600;
 }
 
+/* --- Datos del CFDI (Hito 5) --- */
+
+.cfdi-panel {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.cfdi-panel__file {
+  overflow-wrap: anywhere;
+}
+
+.cfdi-panel__loading {
+  color: var(--text-muted);
+  font-size: 0.9rem;
+}
+
+.cfdi-panel__error {
+  padding: 12px;
+  border: 1px solid var(--error-border);
+  border-radius: 12px;
+  background: var(--error-bg);
+  color: var(--error-text);
+  font-size: 0.88rem;
+  line-height: 1.45;
+  overflow-wrap: anywhere;
+}
+
+.cfdi-suffix {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 8px;
+  min-width: 0;
+  padding: 14px;
+  border: 1px solid color-mix(in srgb, var(--accent) 45%, var(--border));
+  border-radius: 14px;
+  background: color-mix(in srgb, var(--accent) 8%, var(--surface));
+}
+
+.cfdi-suffix__label {
+  color: var(--text-muted);
+  font-size: 0.75rem;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.cfdi-suffix__value {
+  max-width: 100%;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: clamp(1.9rem, 11vw, 2.7rem);
+  font-weight: 800;
+  letter-spacing: 0.03em;
+  line-height: 1.1;
+  overflow-wrap: anywhere;
+}
+
+.cfdi-fields {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin: 0;
+}
+
+.cfdi-field {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
+  margin: 0;
+  padding: 10px 12px;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: var(--surface-muted);
+}
+
+.cfdi-field dt {
+  color: var(--text-muted);
+  font-size: 0.72rem;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.cfdi-field dd {
+  margin: 0;
+  min-width: 0;
+}
+
+.cfdi-field__value {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 0.9rem;
+  line-height: 1.4;
+  overflow-wrap: anywhere;
+}
+
+.cfdi-warnings {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 10px 12px;
+  border: 1px solid color-mix(in srgb, var(--warning-border) 70%, transparent);
+  border-radius: 12px;
+  background: var(--warning-bg);
+  color: var(--warning-text);
+  font-size: 0.82rem;
+  line-height: 1.45;
+}
+
+.cfdi-warnings li {
+  position: relative;
+  padding-left: 14px;
+  overflow-wrap: anywhere;
+}
+
+.cfdi-warnings li::before {
+  content: '•';
+  position: absolute;
+  left: 0;
+  opacity: 0.7;
+}
+
+.copy-button {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 4px;
+  min-width: 0;
+}
+
+.copy-button__action {
+  min-width: 0;
+}
+
+.copy-button .button--primary {
+  width: auto;
+  min-height: 48px;
+  padding-inline: 20px;
+}
+
+.copy-button__error {
+  color: var(--error-text);
+  font-size: 0.76rem;
+  line-height: 1.35;
+  overflow-wrap: anywhere;
+}
+
 .issue-list {
   display: flex;
   flex-direction: column;

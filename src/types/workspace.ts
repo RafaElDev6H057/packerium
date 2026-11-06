@@ -46,6 +46,11 @@ export interface WorkFile {
   objectUrl: string | null
   /** `key` del documento asignado; `null` significa «sin asignar». */
   slotKey: string | null
+  /**
+   * Orden de asignación durante la sesión. Se usa para elegir el primer archivo
+   * asignado cuando un documento recibe varios (por ejemplo, dos XML).
+   */
+  assignmentOrder: number | null
   /** Fecha de modificación del archivo original (se usa para duplicados). */
   lastModified: number
   /** `true` para HEIC/HEIF, que no todos los navegadores pueden mostrar. */

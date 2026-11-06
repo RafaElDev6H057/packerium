@@ -89,6 +89,7 @@ export function createWorkFile(
     kind: detectFileKind(file.type, file.name),
     objectUrl,
     slotKey: null,
+    assignmentOrder: null,
     lastModified: file.lastModified,
     isHeic: isHeicFile(file.type, file.name),
     addedAt,

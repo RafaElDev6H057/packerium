@@ -31,6 +31,9 @@ import type { AddFilesResult, WorkFile } from '@/types/workspace'
 export const useWorkspaceStore = defineStore('workspace', () => {
   const files = ref<WorkFile[]>([])
 
+  /** Secuencia para recordar el orden de asignación durante la sesión. */
+  let assignmentSequence = 0
+
   const hasFiles = computed(() => files.value.length > 0)
   const totalBytes = computed(() => totalFileSize(files.value))
   const overAttachmentLimit = computed(() =>
@@ -85,9 +88,16 @@ export const useWorkspaceStore = defineStore('workspace', () => {
 
   /** Asigna un archivo a un documento. `null` lo deja «sin asignar». */
   function assignFile(id: string, slotKey: string | null): void {
-    files.value = files.value.map((file) =>
-      file.id === id ? { ...file, slotKey } : file,
-    )
+    files.value = files.value.map((file) => {
+      if (file.id !== id) {
+        return file
+      }
+      if (slotKey === null) {
+        return { ...file, slotKey: null, assignmentOrder: null }
+      }
+      assignmentSequence += 1
+      return { ...file, slotKey, assignmentOrder: assignmentSequence }
+    })
   }
 
   /** Quita la asignación sin borrar el archivo. */
