@@ -20,7 +20,10 @@ suben documentos a ningún servidor.
 - [x] **Hito 4 — Renombrado mixto**: campo libre con la extensión fija,
       sugerencias del JSON, restauración del nombre original y avisos de
       colisiones con sufijo manual `(2)`, `(3)`… Sin persistencia.
-- [ ] Hito 5 — Lectura de XML (CFDI)
+- [x] **Hito 5 — Lectura de XML (CFDI)**: al asignar el XML a su documento se
+      extraen UUID, sufijo, RFC emisor y receptor; se muestran con botones de
+      copiar y se usan en la vista previa del asunto y del nombre del ZIP. Sin
+      persistencia.
 - [ ] Hito 6 — Conversión imagen → PDF
 - [ ] Hito 7 — Correo editable
 - [ ] Hito 8 — Generación de ZIP y compartir
@@ -57,16 +60,22 @@ src/
     client.ts          # tipos de la configuración
     checklist.ts       # estado y avance del checklist
     workspace.ts       # archivos cargados y su asignación
+    cfdi.ts            # datos extraídos del XML
   services/
     validation.ts      # validación y normalización del JSON
     clients.ts         # carga + herencia de defaults
     checklist.ts       # lógica pura del checklist
     workspace.ts       # duplicados, tamaños, tipos y object URLs
     naming.ts          # nombres finales, sanitización y sufijos
+    cfdi.ts            # parseo de CFDI (UUID y RFC)
+    templates.ts       # asunto y nombre del ZIP con variables
   stores/
     clients.ts         # configuración de clientes
     session.ts         # cliente actual + checklist (sin persistencia)
     workspace.ts       # archivos de la sesión (sin persistencia)
+    cfdi.ts            # datos del XML asignado (sin persistencia)
+  composables/
+    useClipboard.ts    # copiar con respaldo para contextos no seguros
   components/
     ClientSelect.vue   # desplegable de cliente
     WorkspacePanel.vue # alta de archivos y agrupación por asignación
@@ -74,15 +83,17 @@ src/
     FileCard.vue       # miniatura, datos, renombrado, asignación y quitar
     RenameField.vue    # campo de nombre, extensión fija y sugerencias
     ImagePreview.vue   # vista ampliada de una imagen
+    CfdiInfoPanel.vue  # UUID, sufijo y RFC con botones de copiar
+    CopyButton.vue     # botón reutilizable con confirmación «Copiado»
     SlotChecklist.vue  # avance + lista de documentos
     SlotItem.vue       # un documento (archivos y marca manual)
-    EmailPreview.vue   # Para / CC / asunto (solo lectura)
+    EmailPreview.vue   # Para / CC / asunto / nombre del ZIP (solo lectura)
   assets/styles/       # CSS global con variables (claro/oscuro)
 public/                # íconos PWA y favicon
 scripts/               # generador de íconos (sin dependencias)
 ```
 
-## Uso (Hitos 3 y 4)
+## Uso (Hitos 3, 4 y 5)
 
 1. Elige un cliente en el desplegable. Se cargan sus documentos y sus datos
    de correo.
@@ -97,14 +108,19 @@ scripts/               # generador de íconos (sin dependencias)
    original** vuelve al nombre con el que llegó el archivo.
 5. En **¿Qué documento es?** asigna el archivo al documento que corresponda.
    Los que aún no clasificas quedan en **Sin asignar**.
-6. El checklist combina archivos y marcas manuales: un documento está listo si
+6. Asigna el **XML de la factura** a su documento. La app muestra el **sufijo
+   del UUID** en grande, el UUID completo, el RFC emisor y el RFC receptor, cada
+   uno con su botón **Copiar**. El asunto y el nombre del ZIP se previsualizan
+   con esos datos; sin XML se muestran las plantillas literales y el ZIP indica
+   «Se calculará al cargar el XML».
+7. El checklist combina archivos y marcas manuales: un documento está listo si
    tiene al menos un archivo asignado o si lo marcaste a mano. Los avisos
    (slot simple con varios archivos, documentos faltantes, nombres repetidos,
    total mayor a 25 MB) **nunca bloquean**. Si dos nombres finales coinciden,
    cada tarjeta ofrece **Agregar sufijo (2)** para el siguiente número libre.
-7. Si cambias de cliente con archivos o marcas, la app pide confirmación y
+8. Si cambias de cliente con archivos o marcas, la app pide confirmación y
    reinicia tanto el checklist como el área de trabajo, incluidos los nombres
-   editados.
+   editados y los datos del XML.
 
 > Nada se guarda en el teléfono: al recargar la app se empieza de cero. Los
 > archivos no se suben a ningún servidor.
@@ -268,3 +284,32 @@ repositorio.
 - **Sin persistencia**: al cambiar de cliente se reinician archivos, nombres y
   checklist.
 - No se agregaron dependencias.
+
+## Decisiones del Hito 5
+
+- **Parseo puro con `DOMParser`**: `src/services/cfdi.ts` no depende de Vue ni
+  de Pinia, nunca lanza excepciones y resuelve los nodos por
+  namespace/`localName`, no por el prefijo textual. Funciona igual con CFDI 3.3
+  y 4.0 y con prefijos distintos (`cfdi:`, `x:`…).
+- **El UUID es el dato imprescindible**: sin Comprobante, sin timbre o con UUID
+  vacío se devuelve un error en español. Si solo falta un RFC, se devuelve
+  `ok: true` con el campo en `null` y una advertencia, para no bloquear el resto
+  del flujo.
+- **`uuidSuffix`** es lo que sigue al último guion del UUID. Si no hay guion (o
+  el último segmento está vacío), se usa el UUID completo y se advierte.
+- **Estado ligado al `WorkFile`**: el store `cfdi` guarda una entrada por id de
+  archivo y solo lee el XML asignado a un documento con `isCfdiSource: true`.
+  Al desasignar, quitar o reemplazar el archivo se limpia; renombrarlo no
+  vuelve a leerlo porque los datos dependen del contenido.
+- **Varios XML en el mismo documento**: se usa el **primero asignado**
+  (`WorkFile.assignmentOrder`) y se muestra un aviso. Nunca se bloquea.
+- **Plantillas visibles**: `renderTemplate` deja las variables sin valor tal
+  cual (`{rfcEmisor}`) para que el usuario note el dato faltante; nunca escribe
+  `undefined`. El nombre del ZIP se sanea con las reglas de `naming.ts` y usa
+  `paquete.zip` como respaldo.
+- **Copiado con respaldo**: `useClipboard` usa `navigator.clipboard` y, si no
+  está disponible o falla (contexto no seguro), un `textarea` temporal con
+  `document.execCommand('copy')`. La confirmación «Copiado» se limpia sola.
+- **Nueva devDependency `happy-dom`**: Vitest corre en entorno `node` y no
+  incluye `DOMParser`. Se usa **solo en las pruebas** de CFDI, del store y del
+  portapapeles; la app no la importa ni la incluye en el build.

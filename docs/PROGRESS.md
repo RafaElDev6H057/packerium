@@ -1,7 +1,8 @@
 # PROGRESS — Empaquetador de entregas
 
 > Seguimiento de los hitos de `AGENTS.md` (sección 14). Última revisión:
-> **6 de noviembre de 2026**, sobre la rama `main`, commit `86378d8`.
+> **6 de noviembre de 2026**, sobre la rama `main`, commit de código `26d328c`
+> (Hito 5).
 >
 > Criterio de este documento: lo marcado como **Verificado** se comprobó en el
 > repositorio, en `package.json`/`package-lock.json` o ejecutando comandos. Lo
@@ -16,15 +17,15 @@
 | 2 | Selección de cliente y checklist manual | Completado |
 | 3 | Carga de archivos y asignación a slots, miniaturas y vista de archivos | Completado |
 | 4 | Renombrado mixto (texto libre + sugerencias, extensión fija y colisiones) | Completado |
-| 5 | Lectura de XML (CFDI) | **Siguiente** |
-| 6 | Conversión imagen → PDF | No iniciado |
+| 5 | Lectura de XML (CFDI) | Completado |
+| 6 | Conversión imagen → PDF | **Siguiente** |
 | 7 | Correo editable | No iniciado |
 | 8 | Generación de ZIP y compartir | No iniciado |
 | 9 | OSSA: emparejamiento OC ↔ remisión | No iniciado |
 | 10 | Ayuda SAT para JRC | No iniciado |
 | 11 | Pulido PWA, pruebas en dispositivo, README y despliegue | No iniciado |
 
-**Siguiente pendiente: Hito 5 — Lectura de XML (CFDI).**
+**Siguiente pendiente: Hito 6 — Conversión imagen → PDF.**
 
 ### Verificación del Hito 2 (histórica)
 
@@ -57,7 +58,9 @@ configuración y assets iniciales). El commit `159ad2e` contiene únicamente los
 cambios del Hito 2 (15 archivos, +1223/−70); `d7beb8c` agrega este documento,
 `90cfaa5` contiene el Hito 3 (20 archivos, +1903/−88), `a055337` actualiza este
 documento para el Hito 3, `0244693` limpia los avisos locales al cambiar de
-cliente y `86378d8` contiene el Hito 4 (13 archivos, +1085/−11).
+cliente, `86378d8` contiene el Hito 4 (13 archivos, +1085/−11), `3d7ad55`
+actualiza `PROGRESS.md` y `README.md` para el Hito 4 y `26d328c` contiene el
+Hito 5 (20 archivos, +1880/−6).
 
 No es posible verificar desde el historial si el Hito 1 se desarrolló antes de
 inicializar Git; lo que sí queda confirmado es **qué archivos quedaron incluidos
@@ -523,7 +526,122 @@ Modificados:
   horizontal a 360 px.
 - No se agregaron dependencias.
 
-## 6. Decisiones técnicas vigentes
+## 6. Hito 5 — Lectura de XML (CFDI)
+
+**Fecha:** 6 de noviembre de 2026. **Commit del código:** `26d328c`.
+
+### Resultado funcional
+
+Verificado en `src/services/cfdi.ts`, `src/stores/cfdi.ts`,
+`src/components/CfdiInfoPanel.vue`, `src/components/EmailPreview.vue` y
+`src/composables/useClipboard.ts`:
+
+- Al asignar un archivo al documento con `isCfdiSource: true` se lee con
+  `file.text()` (UTF-8). Los archivos sin asignar o asignados a otros
+  documentos **no se leen**.
+- El panel **Datos del XML** aparece solo cuando hay un archivo asignado a ese
+  documento. Mientras lee muestra «Leyendo el XML…»; si algo falla muestra el
+  error en español.
+- Con XML válido se muestra:
+  - **Sufijo del UUID** en grande y destacado, con botón **Copiar sufijo**.
+  - **UUID completo**, **RFC Emisor** y **RFC Receptor**, cada uno con su botón
+    de copiar (si falta un RFC se muestra «No disponible» sin botón).
+- Si el XML no tiene guiones en el UUID, se usa el UUID completo como sufijo y
+  se advierte. Si faltan Emisor/Receptor o su atributo `Rfc`, se devuelve
+  `ok: true` con el campo en `null` y una advertencia.
+- Si hay varios timbres fiscales se usa el primero y se advierte.
+- Si hay más de un XML asignado al documento CFDI se usa **el primero
+  asignado** (`WorkFile.assignmentOrder`) y se muestra un aviso con el nombre.
+- Al desasignar, quitar o reemplazar el XML se limpia el estado. Al renombrar
+  el archivo **no se vuelve a leer**: los datos dependen del contenido.
+- Cambiar de cliente reinicia el área de trabajo y los datos del CFDI.
+- `EmailPreview.vue` muestra el asunto renderizado cuando hay XML válido
+  (por ejemplo `BARLET - EEEEEEEEEEEE`) y la plantilla literal cuando no lo hay.
+  También muestra una vista previa de `zipNameTemplate` + `.zip`; sin XML
+  indica «Se calculará al cargar el XML».
+- El nombre del ZIP se sanea con las reglas de `naming.ts`; si queda vacío se
+  usa `paquete.zip`.
+- Las variables sin valor se dejan literales (`{rfcEmisor}`), nunca
+  `undefined`; la interfaz avisa qué variables quedaron sin sustituir.
+- Copiar usa `navigator.clipboard.writeText` y, si no existe o falla, un
+  `textarea` temporal con `document.execCommand('copy')`. La confirmación
+  «Copiado» se limpia sola y hay un mensaje claro si ambos métodos fallan.
+- Cero persistencia: no se usa `localStorage`, `sessionStorage` ni `indexedDB`.
+
+### Archivos
+
+Nuevos en `26d328c`:
+
+- `src/types/cfdi.ts` (`CfdiData`, `CfdiParseResult`).
+- `src/services/cfdi.ts` y `src/services/cfdi.test.ts` (14 pruebas).
+- `src/services/templates.ts` y `src/services/templates.test.ts` (13 pruebas).
+- `src/stores/cfdi.ts` y `src/stores/cfdi.test.ts` (11 pruebas).
+- `src/composables/useClipboard.ts` y `src/composables/useClipboard.test.ts`
+  (5 pruebas).
+- `src/components/CfdiInfoPanel.vue` y `src/components/CopyButton.vue`.
+- `src/test/fixtures/cfdi.ts` (fixtures ficticios compartidos).
+
+Modificados:
+
+- `src/App.vue` (integra el panel y actualiza el subtítulo).
+- `src/components/EmailPreview.vue` (asunto renderizado y vista previa del ZIP).
+- `src/types/workspace.ts` y `src/services/workspace.ts` (`assignmentOrder`).
+- `src/stores/workspace.ts` (`assignFile` registra el orden de asignación).
+- `src/assets/styles/main.css` (panel CFDI, sufijo destacado, campos, avisos y
+  botones de copiar).
+- `package.json` y `package-lock.json` (`happy-dom` como **devDependency**).
+
+### Modelo y decisiones
+
+- **`parseCfdi` es un servicio puro**: no depende de Vue/Pinia, nunca lanza
+  excepciones y devuelve una unión discriminada. Usa `DOMParser` y resuelve los
+  nodos por namespace/`localName` (`getElementsByTagNameNS('*', …)`), no por el
+  prefijo textual. Se probó con CFDI 4.0, 3.3 y prefijos distintos.
+- **Orden de validación:** XML vacío → error de parseo/`parsererror` → sin
+  Comprobante → sin Timbre Fiscal Digital dentro de Complemento → UUID vacío.
+  Después se calculan sufijo y RFC.
+- **El UUID es imprescindible; los RFC no.** La indicación de «Emisor o
+  Receptor ausente» se resolvió como **advertencia** (no error) porque el UUID
+  ya permite calcular el asunto y el nombre del ZIP. Se documenta aquí para que
+  no se interprete como omisión.
+- **`uuidSuffix`:** parte posterior al último guion. Si no hay guion o el último
+  segmento queda vacío, se usa el UUID completo y se advierte.
+- **Estado en memoria ligado al `WorkFile`:** `stores/cfdi.ts` guarda
+  `entries: Record<fileId, CfdiEntry>` y un `watch` sobre el id del archivo
+  fuente. Al cambiar el id se descarta la entrada anterior; al quedar sin fuente
+  se vacía el mapa.
+- **Primer XML asignado:** se añadió `assignmentOrder` a `WorkFile` (secuencia
+  de sesión). Se elige el menor valor, no el primero en el orden de alta. Al
+  desasignar vuelve a `null`.
+- **Plantillas:** `renderTemplate` solo sustituye las cinco variables
+  admitidas y deja el texto literal si falta el valor. `renderZipFileName`
+  aplica `sanitizeZipBaseName` (caracteres inválidos de `naming.ts`, controles,
+  punto final, máximo 120 caracteres) y agrega `.zip`.
+- **Copiado reutilizable:** `useClipboard` centraliza la API moderna, el
+  respaldo con `textarea` y la limpieza de la confirmación. `CopyButton.vue` lo
+  usa para no repetir lógica; se reutilizará en los hitos 7 y 10.
+- **`happy-dom` justificado:** Vitest corre con `environment: 'node'` y Node no
+  incluye `DOMParser`. Se agregó `happy-dom` **solo como devDependency** y solo
+  se aplica con `// @vitest-environment happy-dom` en las pruebas de CFDI, del
+  store y del portapapeles. La app no la importa y no entra en el bundle.
+- **Sin dependencias de ejecución nuevas.**
+
+### Pruebas y verificación
+
+- `npm run test:run`: **11 archivos de prueba, 130 pruebas, todas en verde**
+  (se agregaron 43: 14 de CFDI, 13 de plantillas, 11 del store CFDI y 5 del
+  portapapeles).
+- `npm run build`: **sin errores** (`vue-tsc --noEmit` + `vite build`); la PWA
+  generó el service worker y precacheó 16 entradas.
+- `npm run lint`: **sin hallazgos**.
+- `npm run preview -- --port 4176`: respondió **HTTP 200** en
+  `http://localhost:4176/`.
+- Revisión visual a 360 px y prueba en un Galaxy A33 real: **No verificada**
+  desde el repositorio (no hay captura ni registro).
+- Todos los XML, UUID y RFC de las pruebas son **ficticios**; no hay documentos
+  fiscales reales en el repositorio.
+
+## 7. Decisiones técnicas vigentes
 
 Estas convenciones deben respetarse en los hitos siguientes:
 
@@ -556,8 +674,10 @@ Estas convenciones deben respetarse en los hitos siguientes:
     archivo y se revocan al quitarlo, reiniciar el área o cambiar de cliente.
 12. **Plantillas**: variables admitidas `{uuidSuffix}`, `{uuid}`,
     `{rfcEmisor}`, `{rfcReceptor}` y `{clientName}`; `{pairedBaseName}` solo en
-    `autoRenameTemplate`. El asunto editado a mano no debe sobrescribirse en
-    recálculos posteriores (se implementará en el Hito 7).
+    `autoRenameTemplate`. `renderTemplate` deja literal la variable sin valor y
+    `renderZipFileName` sanea el nombre con `naming.ts`. El asunto editado a
+    mano no debe sobrescribirse en recálculos posteriores (se implementará en
+    el Hito 7).
 13. **Textos visibles en español (México)**; nombres técnicos y comentarios
     internos pueden ir en inglés.
 14. **PWA estática con HTTPS**. `VITE_BASE_PATH` controla la subruta de Vite y
@@ -575,39 +695,58 @@ Estas convenciones deben respetarse en los hitos siguientes:
     edita la base. Las colisiones se comparan sin distinguir mayúsculas sobre
     todos los archivos del área y solo advierten; el sufijo `(2)`, `(3)`… se
     aplica cuando el usuario lo pide.
+19. **CFDI en memoria y ligado al archivo**: `services/cfdi.ts` es puro y nunca
+    lanza excepciones; resuelve nodos por namespace/`localName`. `stores/cfdi.ts`
+    solo lee archivos asignados a documentos con `isCfdiSource: true`, guarda
+    una entrada por `WorkFile.id` y la limpia al desasignar, quitar, reemplazar
+    o cambiar de cliente. Renombrar no relee el archivo. El UUID es el dato
+    imprescindible; los RFC faltantes solo advierten.
+20. **Varios XML**: se usa el primero **asignado** según
+    `WorkFile.assignmentOrder` y se advierte; nunca se bloquea. El orden de
+    asignación se guarda en la sesión y vuelve a `null` al desasignar.
+21. **Copiado reutilizable**: `composables/useClipboard.ts` usa la Clipboard API
+    con respaldo de `textarea` + `execCommand('copy')` y confirma con
+    «Copiado». Debe reutilizarse en los hitos 7 y 10 en lugar de duplicar
+    lógica.
+22. **Entorno de pruebas CFDI**: `happy-dom` es solo devDependency y se activa
+    por archivo con `// @vitest-environment happy-dom`. No debe importarse desde
+    el código de la app ni entrar al bundle.
 
-## 7. Limitaciones y pendientes conocidos
+## 8. Limitaciones y pendientes conocidos
 
 - **HEIC/HEIF** se detecta y se conserva, pero no se previsualiza; la
   conversión y el manejo fino de imágenes llegan en el Hito 6.
 - El aviso de **25 MB** es solo informativo: el ZIP y el compartir son el
-  Hito 8. Tampoco hay todavía lectura de XML, correo editable, emparejamiento
-  OC ↔ remisión ni ayuda SAT.
+  Hito 8. El nombre del ZIP ya se previsualiza con los datos del XML, pero el
+  archivo todavía no se genera.
 - **Colisiones de nombres**: hoy solo se advierten y el usuario aplica el
   sufijo manualmente. El resumen previo y el bloqueo/validación final del ZIP
   llegan en el Hito 8.
 - **Correo editable**: pendiente para el Hito 7. Hoy Para, CC y Asunto son de
-  solo lectura.
-- **Sustitución de `{uuidSuffix}` en el asunto**: pendiente para el Hito 5.
-  Hoy se muestra la plantilla literal.
+  solo lectura; el asunto ya se renderiza con `{uuidSuffix}` cuando hay XML,
+  pero todavía no se puede editar ni se protege una edición manual.
 - **Ayuda SAT de JRC**: pendiente para el Hito 10. `showSatHelper` ya está en el
-  JSON, pero la interfaz todavía no la usa.
+  JSON y los RFC/UUID ya se pueden copiar, pero el enlace al portal y la ayuda
+  específica todavía no se muestran.
+- **Lectura de XML**: implementada en el Hito 5. Solo se lee el archivo asignado
+  a un documento `isCfdiSource`; si el archivo no es XML o está mal formado se
+  muestra el error y no se bloquea el resto del flujo.
 - Los **avisos de configuración** se muestran de forma global; incluyen, por
   ejemplo, clientes con `to` vacío aunque no sea el cliente activo.
-- **Hitos 5 a 11 no iniciados**: no hay lectura de XML, conversión
-  imagen → PDF, correo editable, ZIP, emparejamiento OC ↔ remisión ni ayuda
-  SAT.
+- **Hitos 6 a 11 no iniciados**: faltan conversión imagen → PDF, correo
+  editable, generación/compartir ZIP, emparejamiento OC ↔ remisión, ayuda SAT y
+  pulido PWA.
 - La revisión visual del Hito 2 a 360 × 800, la del Hito 3 a 360 px, la del
-  Hito 4 a 360 px y las pruebas en un Galaxy A33 real: **No verificado** desde
-  el repositorio.
-- Los archivos y sus object URLs **no sobreviven a una recarga** (decisión de
-  cero persistencia); al recargar hay que volver a cargarlos. Los nombres
-  editados tampoco se persisten.
+  Hito 4 a 360 px, la del Hito 5 a 360 px y las pruebas en un Galaxy A33 real:
+  **No verificado** desde el repositorio.
+- Los archivos, sus object URLs y los datos del XML **no sobreviven a una
+  recarga** (decisión de cero persistencia); al recargar hay que volver a
+  cargarlos. Los nombres editados tampoco se persisten.
 - La afirmación del Hito 1 sobre haber trabajado sin repositorio Git no se
   puede comprobar retroactivamente; solo se verificó el contenido de los
   commits actuales.
 
-## 8. Comandos útiles
+## 9. Comandos útiles
 
 ```bash
 npm install                  # instalar dependencias
@@ -626,6 +765,7 @@ Comandos puntuales:
 ```bash
 # Una sola suite
 npx vitest run src/services/checklist.test.ts
+npx vitest run src/services/cfdi.test.ts
 
 # Build para GitHub Pages bajo subruta
 VITE_BASE_PATH=/packerium/ npm run build
@@ -635,7 +775,7 @@ git log --oneline --stat
 git status --short
 ```
 
-## 9. Instrucciones de mantenimiento de este documento
+## 10. Instrucciones de mantenimiento de este documento
 
 Al terminar cada hito:
 
