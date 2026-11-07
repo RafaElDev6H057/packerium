@@ -24,8 +24,12 @@ suben documentos a ningún servidor.
       extraen UUID, sufijo, RFC emisor y receptor; se muestran con botones de
       copiar y se usan en la vista previa del asunto y del nombre del ZIP. Sin
       persistencia.
-- [ ] Hito 6 — Conversión imagen → PDF
-- [ ] Hito 7 — Correo editable
+- [x] **Hito 6 — Conversión imagen → PDF**: cada tarjeta JPEG/PNG se puede
+      convertir a PDF, con reducción de tamaño, reemplazo del original y opción
+      de deshacer. Sin persistencia.
+- [x] **Hito 7 — Correo editable**: Para y CC como chips, asunto automático o
+      manual que no se sobrescribe, botones de copiar y `mailto:` de respaldo
+      sin adjunto. Sin persistencia.
 - [ ] Hito 8 — Generación de ZIP y compartir
 - [ ] Hito 9 — OSSA: emparejamiento OC ↔ remisión
 - [ ] Hito 10 — Ayuda SAT para JRC
@@ -69,11 +73,13 @@ src/
     naming.ts          # nombres finales, sanitización y sufijos
     cfdi.ts            # parseo de CFDI (UUID y RFC)
     templates.ts       # asunto y nombre del ZIP con variables
+    emails.ts          # validación, parseo de destinatarios y mailto
   stores/
     clients.ts         # configuración de clientes
     session.ts         # cliente actual + checklist (sin persistencia)
     workspace.ts       # archivos de la sesión (sin persistencia)
     cfdi.ts            # datos del XML asignado (sin persistencia)
+    email.ts           # Para, CC y asunto editables (sin persistencia)
   composables/
     useClipboard.ts    # copiar con respaldo para contextos no seguros
   components/
@@ -87,13 +93,13 @@ src/
     CopyButton.vue     # botón reutilizable con confirmación «Copiado»
     SlotChecklist.vue  # avance + lista de documentos
     SlotItem.vue       # un documento (archivos y marca manual)
-    EmailPreview.vue   # Para / CC / asunto / nombre del ZIP (solo lectura)
+    EmailForm.vue      # Para / CC / asunto editables y mailto de respaldo
   assets/styles/       # CSS global con variables (claro/oscuro)
 public/                # íconos PWA y favicon
 scripts/               # generador de íconos (sin dependencias)
 ```
 
-## Uso (Hitos 3, 4 y 5)
+## Uso (Hitos 3 a 7)
 
 1. Elige un cliente en el desplegable. Se cargan sus documentos y sus datos
    de correo.
@@ -118,9 +124,15 @@ scripts/               # generador de íconos (sin dependencias)
    (slot simple con varios archivos, documentos faltantes, nombres repetidos,
    total mayor a 25 MB) **nunca bloquean**. Si dos nombres finales coinciden,
    cada tarjeta ofrece **Agregar sufijo (2)** para el siguiente número libre.
-8. Si cambias de cliente con archivos o marcas, la app pide confirmación y
-   reinicia tanto el checklist como el área de trabajo, incluidos los nombres
-   editados y los datos del XML.
+8. En **Correo**, revisa o edita **Para**, **CC** y **Asunto**. Puedes escribir
+   varios correos separados por coma, espacio o punto y coma, pegarlos juntos o
+   quitarlos con la × de cada chip. Los inválidos se quedan en el campo para
+   corregirlos. El asunto se completa con el XML; si lo cambias a mano, ya no se
+   sobrescribe. Usa **Copiar** para llevarte los datos a Gmail o **Abrir correo
+   (sin adjunto)** como respaldo; el ZIP se adjuntará manualmente en el Hito 8.
+9. Si cambias de cliente con archivos o marcas, la app pide confirmación y
+   reinicia el checklist, el área de trabajo, los datos del XML y el correo
+   editado.
 
 > Nada se guarda en el teléfono: al recargar la app se empieza de cero. Los
 > archivos no se suben a ningún servidor.

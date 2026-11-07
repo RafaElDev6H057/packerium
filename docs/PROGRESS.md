@@ -1,8 +1,8 @@
 # PROGRESS — Empaquetador de entregas
 
 > Seguimiento de los hitos de `AGENTS.md` (sección 14). Última revisión:
-> **6 de noviembre de 2026**, sobre la rama `main`, commit de código `70dae70`
-> (Hito 6).
+> **7 de noviembre de 2026**, sobre la rama `main`, commit de código `5db2a2b`
+> (Hito 7).
 >
 > Criterio de este documento: lo marcado como **Verificado** se comprobó en el
 > repositorio, en `package.json`/`package-lock.json` o ejecutando comandos. Lo
@@ -19,13 +19,13 @@
 | 4 | Renombrado mixto (texto libre + sugerencias, extensión fija y colisiones) | Completado |
 | 5 | Lectura de XML (CFDI) | Completado |
 | 6 | Conversión imagen → PDF | Completado |
-| 7 | Correo editable | **Siguiente** |
-| 8 | Generación de ZIP y compartir | No iniciado |
+| 7 | Correo editable | Completado |
+| 8 | Generación de ZIP y compartir | **Siguiente** |
 | 9 | OSSA: emparejamiento OC ↔ remisión | No iniciado |
 | 10 | Ayuda SAT para JRC | No iniciado |
 | 11 | Pulido PWA, pruebas en dispositivo, README y despliegue | No iniciado |
 
-**Siguiente pendiente: Hito 7 — Correo editable.**
+**Siguiente pendiente: Hito 8 — Generación de ZIP y compartir.**
 
 ### Verificación del Hito 2 (histórica)
 
@@ -60,8 +60,8 @@ cambios del Hito 2 (15 archivos, +1223/−70); `d7beb8c` agrega este documento,
 documento para el Hito 3, `0244693` limpia los avisos locales al cambiar de
 cliente, `86378d8` contiene el Hito 4 (13 archivos, +1085/−11), `3d7ad55`
 actualiza `PROGRESS.md` y `README.md` para el Hito 4, `26d328c` contiene el
-Hito 5 (20 archivos, +1880/−6) y `70dae70` contiene el Hito 6 (15 archivos,
-+1569/−5).
+Hito 5 (20 archivos, +1880/−6), `70dae70` contiene el Hito 6 (15 archivos,
++1569/−5) y `5db2a2b` contiene el Hito 7 (9 archivos, +1339/−117).
 
 No es posible verificar desde el historial si el Hito 1 se desarrolló antes de
 inicializar Git; lo que sí queda confirmado es **qué archivos quedaron incluidos
@@ -708,7 +708,68 @@ Modificados: `src/types/workspace.ts`, `src/services/workspace.ts`,
 - Revisión visual a 360 px y prueba en un Galaxy A33 real: **No verificada**
   desde el repositorio (no hay captura ni registro).
 
-## 8. Decisiones técnicas vigentes
+## 8. Hito 7 — Correo editable
+
+**Fecha:** 7 de noviembre de 2026. **Commit del código:** `5db2a2b`.
+
+### Resultado funcional
+
+- **Para** y **CC** se precargan del perfil y se muestran como chips con botón
+  de quitar de 44 × 44 px. Se agregan con Enter, coma, espacio, punto y coma, al
+  salir del campo o al pegar varios correos. Los inválidos se quedan en el campo
+  con un mensaje en español; los duplicados se omiten con aviso.
+- El **Asunto** es editable. Mientras no se edite a mano se deriva de la
+  plantilla del perfil y de los datos del XML (`BARLET - ZZZZZZ`); sin XML se
+  muestra la plantilla literal. Al editarlo, `subjectEdited` queda en `true` y
+  los cambios posteriores del XML, renombrados, conversiones o asignaciones
+  **no lo sobrescriben**.
+- Botones **Restaurar asunto automático** y **Restaurar destinatarios del
+  perfil**; este último devuelve Para y CC tal como están en `clients.json`.
+- Botones de **Copiar** para Para, CC y Asunto con `CopyButton.vue` y
+  `useClipboard`; el texto de los destinatarios se une con `", "`.
+- Avisos suaves si Para está vacío, si CC está vacío o si el asunto conserva
+  variables sin sustituir. Ninguno bloquea.
+- Texto fijo **«Cuerpo: solo el ZIP adjunto»** y botón
+  **«Abrir correo (sin adjunto)»** con el `mailto:` generado y la nota «El ZIP
+  se adjunta manualmente». Si la URL supera ~2000 caracteres se advierte.
+- Al enfocar un campo se desplaza al centro para que el teclado no lo tape. Se
+  conserva la vista previa del nombre del ZIP del Hito 5, sin generar el archivo.
+
+### Archivos
+
+Nuevos: `src/services/emails.ts` y su prueba, `src/stores/email.ts` y su prueba,
+`src/components/EmailForm.vue`.
+
+Modificados: `src/App.vue`, `src/components/CopyButton.vue` (prop `disabled`) y
+`src/assets/styles/main.css`. Eliminado: `src/components/EmailPreview.vue`
+(reemplazado por `EmailForm.vue`).
+
+### Decisiones
+
+- `services/emails.ts` es puro: valida, parsea separadores y el formato
+  `Nombre <persona@ejemplo.com>`, deduplica y construye el `mailto:` sin cuerpo.
+- `stores/email.ts` reinicia el correo con un `watch` **síncrono** sobre
+  `session.currentClientId`, junto con el checklist y el área de trabajo. El
+  asunto manual vive en `manualSubject` y solo se usa si `subjectEdited` es
+  verdadero; el automático siempre se deriva.
+- El `mailto:` deja los destinatarios separados por coma sin codificar y aplica
+  `encodeURIComponent` a CC y asunto (espacios como `%20`). No incluye cuerpo.
+- Las operaciones de archivos no escriben en este store: por diseño, asignar,
+  renombrar o convertir no puede perder las ediciones.
+
+### Verificación
+
+- `npm run test:run`: **14 archivos, 178 pruebas en verde** (22 nuevas: 14 del
+  servicio y 8 del store).
+- `npm run build`: **sin errores**; bundle inicial de 142.61 kB (gzip 50.95 kB)
+  y chunk de pdf-lib de 428.46 kB. La PWA precacheó 17 entradas.
+- `npm run lint`: **sin hallazgos**.
+- `npm run preview -- --port 4178`: **HTTP 200**.
+- Revisión visual a 360 px y prueba en un Galaxy A33 real: **No verificado**
+  desde el repositorio. Los correos de las pruebas son ficticios
+  (`persona@ejemplo.com`).
+
+## 9. Decisiones técnicas vigentes
 
 Estas convenciones deben respetarse en los hitos siguientes:
 
@@ -720,7 +781,8 @@ Estas convenciones deben respetarse en los hitos siguientes:
    ni arrastrar y soltar. Sin scroll horizontal.
 3. **CSS propio con variables** (claro/oscuro), sin framework de UI.
 4. **Vue 3 con `<script setup>` + TypeScript + Pinia**. Stores separados para
-   configuración, sesión (cliente/checklist) y área de trabajo (archivos).
+   configuración, sesión (cliente/checklist), área de trabajo (archivos), CFDI y
+   correo.
 5. **Lógica pura fuera de la UI**: `src/services/` no depende de Vue ni Pinia y
    devuelve estado nuevo sin mutar. Los componentes solo orquestan.
 6. **Sin backend, sin base de datos y sin persistencia obligatoria**. Prioridad
@@ -743,8 +805,8 @@ Estas convenciones deben respetarse en los hitos siguientes:
     `{rfcEmisor}`, `{rfcReceptor}` y `{clientName}`; `{pairedBaseName}` solo en
     `autoRenameTemplate`. `renderTemplate` deja literal la variable sin valor y
     `renderZipFileName` sanea el nombre con `naming.ts`. El asunto editado a
-    mano no debe sobrescribirse en recálculos posteriores (se implementará en
-    el Hito 7).
+    mano no se sobrescribe en recálculos posteriores (implementado en el
+    Hito 7).
 13. **Textos visibles en español (México)**; nombres técnicos y comentarios
     internos pueden ir en inglés.
 14. **PWA estática con HTTPS**. `VITE_BASE_PATH` controla la subruta de Vite y
@@ -773,8 +835,8 @@ Estas convenciones deben respetarse en los hitos siguientes:
     asignación se guarda en la sesión y vuelve a `null` al desasignar.
 21. **Copiado reutilizable**: `composables/useClipboard.ts` usa la Clipboard API
     con respaldo de `textarea` + `execCommand('copy')` y confirma con
-    «Copiado». Debe reutilizarse en los hitos 7 y 10 en lugar de duplicar
-    lógica.
+    «Copiado». Se reutiliza en el Hito 7 y debe reutilizarse en el Hito 10 en
+    lugar de duplicar lógica.
 22. **Entorno de pruebas CFDI**: `happy-dom` es solo devDependency y se activa
     por archivo con `// @vitest-environment happy-dom`. No debe importarse desde
     el código de la app ni entrar al bundle.
@@ -794,8 +856,22 @@ Estas convenciones deben respetarse en los hitos siguientes:
 27. **Deshacer conversión** restaura el original y está disponible hasta que el
     Hito 8 llame a `markZipGenerated()`. Restaurar el nombre original conserva
     la extensión actual (`.pdf`).
+28. **Correo editable en memoria**: `services/emails.ts` es puro y
+    `stores/email.ts` guarda `to`, `cc`, `subject`, `subjectEdited`, `toEdited`
+    y `ccEdited`. El store se reinicia con un `watch` síncrono sobre
+    `session.currentClientId`; ningún cambio de archivos, XML o nombres escribe
+    en él. Sin persistencia.
+29. **Asunto automático vs manual**: el automático se deriva de la plantilla y
+    del CFDI actual; el manual vive en `manualSubject` y solo se muestra si
+    `subjectEdited` es `true`. «Restaurar asunto automático» limpia la bandera;
+    «Restaurar destinatarios del perfil» recarga `to` y `cc` del JSON.
+30. **Destinatarios y `mailto:`**: el parseo acepta comas, punto y coma,
+    espacios, saltos de línea y `Nombre <correo>`; deduplica sin distinguir
+    mayúsculas conservando la primera forma y devuelve inválidos para que la UI
+    los muestre. El `mailto:` no lleva cuerpo, usa coma entre destinatarios y
+    `encodeURIComponent` para CC y asunto; sobre ~2000 caracteres solo advierte.
 
-## 9. Limitaciones y pendientes conocidos
+## 10. Limitaciones y pendientes conocidos
 
 - **HEIC/HEIF** se detecta y se conserva, pero no se previsualiza ni se
   convierte; la tarjeta muestra un aviso para usar JPEG o PNG. No se agregó un
@@ -811,9 +887,9 @@ Estas convenciones deben respetarse en los hitos siguientes:
 - **Colisiones de nombres**: hoy solo se advierten y el usuario aplica el
   sufijo manualmente. El resumen previo y el bloqueo/validación final del ZIP
   llegan en el Hito 8.
-- **Correo editable**: pendiente para el Hito 7. Hoy Para, CC y Asunto son de
-  solo lectura; el asunto ya se renderiza con `{uuidSuffix}` cuando hay XML,
-  pero todavía no se puede editar ni se protege una edición manual.
+- **Correo editable**: implementado en el Hito 7. Para, CC y Asunto se editan
+  en pantalla y el asunto manual no se sobrescribe. El `mailto:` no adjunta el
+  ZIP: el archivo y el menú de compartir llegan en el Hito 8.
 - **Ayuda SAT de JRC**: pendiente para el Hito 10. `showSatHelper` ya está en el
   JSON y los RFC/UUID ya se pueden copiar, pero el enlace al portal y la ayuda
   específica todavía no se muestran.
@@ -822,22 +898,24 @@ Estas convenciones deben respetarse en los hitos siguientes:
   muestra el error y no se bloquea el resto del flujo.
 - Los **avisos de configuración** se muestran de forma global; incluyen, por
   ejemplo, clientes con `to` vacío aunque no sea el cliente activo.
-- **Hitos 7 a 11 no iniciados**: faltan correo editable, generación/compartir
-  ZIP, emparejamiento OC ↔ remisión, ayuda SAT y pulido PWA.
+- **Hitos 8 a 11 no iniciados**: faltan generación/compartir ZIP,
+  emparejamiento OC ↔ remisión, ayuda SAT y pulido PWA.
 - La revisión visual del Hito 2 a 360 × 800, la del Hito 3 a 360 px, la del
-  Hito 4 a 360 px, la del Hito 5 a 360 px, la del Hito 6 a 360 px y las pruebas
-  en un Galaxy A33 real: **No verificado** desde el repositorio.
+  Hito 4 a 360 px, la del Hito 5 a 360 px, la del Hito 6 a 360 px, la del
+  Hito 7 a 360 px y las pruebas en un Galaxy A33 real: **No verificado** desde
+  el repositorio.
 - La conversión real (canvas + pdf-lib) no se ejecutó desde el repositorio; las
   pruebas cubren la lógica pura y las transiciones del store con un convertidor
   falso. Falta probarla en el teléfono con fotos reales.
-- Los archivos, sus object URLs y los datos del XML **no sobreviven a una
-  recarga** (decisión de cero persistencia); al recargar hay que volver a
-  cargarlos. Los nombres editados tampoco se persisten.
+- Los archivos, sus object URLs, los datos del XML y las ediciones del correo
+  **no sobreviven a una recarga** (decisión de cero persistencia); al recargar
+  hay que volver a cargarlos y escribirlos. Los nombres editados tampoco se
+  persisten.
 - La afirmación del Hito 1 sobre haber trabajado sin repositorio Git no se
   puede comprobar retroactivamente; solo se verificó el contenido de los
   commits actuales.
 
-## 10. Comandos útiles
+## 11. Comandos útiles
 
 ```bash
 npm install                  # instalar dependencias
@@ -858,6 +936,8 @@ Comandos puntuales:
 npx vitest run src/services/checklist.test.ts
 npx vitest run src/services/cfdi.test.ts
 npx vitest run src/services/imageToPdf.test.ts
+npx vitest run src/services/emails.test.ts
+npx vitest run src/stores/email.test.ts
 
 # Build para GitHub Pages bajo subruta
 VITE_BASE_PATH=/packerium/ npm run build
@@ -867,7 +947,7 @@ git log --oneline --stat
 git status --short
 ```
 
-## 11. Instrucciones de mantenimiento de este documento
+## 12. Instrucciones de mantenimiento de este documento
 
 Al terminar cada hito:
 
