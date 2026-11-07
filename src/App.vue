@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import CfdiInfoPanel from '@/components/CfdiInfoPanel.vue'
 import ClientSelect from '@/components/ClientSelect.vue'
-import EmailPreview from '@/components/EmailPreview.vue'
+import EmailForm from '@/components/EmailForm.vue'
 import SlotChecklist from '@/components/SlotChecklist.vue'
 import WorkspacePanel from '@/components/WorkspacePanel.vue'
 import { useClientsStore } from '@/stores/clients'
@@ -16,7 +16,7 @@ const session = useSessionStore()
     <header class="app__header">
       <p class="app__eyebrow">Empaquetador</p>
       <h1 class="app__title">Entregas listas para enviar</h1>
-      <p class="app__subtitle">Hito 6 · Conversión de imagen a PDF</p>
+      <p class="app__subtitle">Hito 7 · Correo editable</p>
     </header>
 
     <main class="app__main">
@@ -44,7 +44,7 @@ const session = useSessionStore()
           <WorkspacePanel />
           <CfdiInfoPanel />
           <SlotChecklist />
-          <EmailPreview />
+          <EmailForm />
         </template>
 
         <section v-else class="card card--muted" aria-labelledby="no-client-title">

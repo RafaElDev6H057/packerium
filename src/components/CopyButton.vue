@@ -10,12 +10,14 @@ const props = withDefaults(
     copiedLabel?: string
     ariaLabel?: string
     variant?: 'primary' | 'ghost'
+    disabled?: boolean
   }>(),
   {
     label: 'Copiar',
     copiedLabel: 'Copiado',
     ariaLabel: '',
     variant: 'ghost',
+    disabled: false,
   },
 )
 
@@ -42,6 +44,7 @@ function handleCopy(): void {
       type="button"
       :class="buttonClass"
       :aria-label="accessibleLabel"
+      :disabled="disabled"
       @click="handleCopy"
     >
       {{ isCopied ? copiedLabel : label }}

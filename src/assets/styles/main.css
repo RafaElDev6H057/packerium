@@ -1232,3 +1232,150 @@ button.file-card__thumb {
     padding-top: 48px;
   }
 }
+
+/* --- Correo editable (Hito 7) --- */
+
+.email-form {
+  display: flex;
+  flex-direction: column;
+}
+
+.email-field {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-top: 18px;
+}
+
+.email-field__header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.email-field__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 4px;
+}
+
+.email-field__actions .button {
+  flex: 1 1 auto;
+}
+
+.email-form .text-input {
+  scroll-margin-block: 32vh;
+}
+
+.recipient-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.recipient-chip {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  max-width: 100%;
+  min-width: 0;
+  padding-left: 12px;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  background: var(--surface-muted);
+}
+
+.recipient-chip__address {
+  min-width: 0;
+  padding: 8px 0;
+  font-size: 0.82rem;
+  overflow-wrap: anywhere;
+}
+
+.recipient-chip__remove {
+  flex: none;
+  width: 44px;
+  height: 44px;
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
+  color: var(--text-muted);
+  font: inherit;
+  font-size: 1.35rem;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.recipient-chip__remove:active {
+  background: color-mix(in srgb, var(--accent) 14%, transparent);
+  color: var(--accent-strong);
+}
+
+.recipient-add {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.recipient-add .text-input {
+  flex: 1 1 180px;
+  min-width: 0;
+}
+
+.recipient-add .button {
+  flex: 0 0 auto;
+  min-height: 52px;
+}
+
+.email-error {
+  padding: 8px 10px;
+  border: 1px solid var(--error-border);
+  border-radius: 10px;
+  background: var(--error-bg);
+  color: var(--error-text);
+  font-size: 0.82rem;
+  line-height: 1.45;
+  overflow-wrap: anywhere;
+}
+
+.email-body-note {
+  margin-top: 18px;
+  padding: 10px 12px;
+  border: 1px dashed var(--border);
+  border-radius: 12px;
+  background: var(--surface-muted);
+  color: var(--text-muted);
+  font-size: 0.85rem;
+}
+
+.email-actions {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-top: 18px;
+}
+
+.email-actions .hint {
+  margin-top: 0;
+  text-align: center;
+}
+
+.email-actions .email-error {
+  margin-top: 0;
+}
+
+.email-form .email-summary {
+  margin-top: 18px;
+}
+
+.copy-button .button:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
