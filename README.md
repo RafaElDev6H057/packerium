@@ -39,7 +39,10 @@ suben documentos a ningún servidor.
       JSON; cada remisión se empareja con su orden de compra, se renombra sola
       como `Remision {nombre de la OC}` y el ZIP usa ese nombre. Conteos
       distintos y remisiones sin pareja solo advierten. Sin persistencia.
-- [ ] Hito 10 — Ayuda SAT para JRC
+- [x] **Hito 10 — Ayuda SAT para JRC**: visible solo en perfiles con
+      `showSatHelper`; abre el portal del SAT en otra pestaña, muestra folio
+      fiscal y RFC copiables del XML y guía para subir el PDF de la consulta.
+      Sin automatizar el captcha ni prellenar el portal. Sin persistencia.
 - [ ] Hito 11 — Pulido PWA, pruebas en dispositivo y despliegue
 
 ## Requisitos
@@ -85,6 +88,7 @@ src/
     zipPlan.ts         # resumen previo del ZIP (puro)
     zip.ts             # generación del ZIP con fflate
     pairing.ts         # grupos, nombres automáticos y avisos (puro)
+    satHelper.ts       # visibilidad, URL y datos copiables del SAT (puro)
   stores/
     clients.ts         # configuración de clientes
     session.ts         # cliente actual + checklist (sin persistencia)
@@ -108,6 +112,7 @@ src/
     SlotItem.vue       # un documento (archivos y marca manual)
     EmailForm.vue      # Para / CC / asunto editables y mailto de respaldo
     PairingPanel.vue   # grupos OC ↔ remisión, conteos y emparejar por orden
+    SatHelper.vue      # enlace al portal del SAT y datos copiables
     ZipSummary.vue     # resumen previo del ZIP y colisiones
     ZipActions.vue     # generar, descargar y abrir Gmail
   assets/styles/       # CSS global con variables (claro/oscuro)
@@ -115,7 +120,7 @@ public/                # íconos PWA y favicon
 scripts/               # generador de íconos (sin dependencias)
 ```
 
-## Uso (Hitos 3 a 9)
+## Uso (Hitos 3 a 10)
 
 1. Elige un cliente en el desplegable. Se cargan sus documentos y sus datos
    de correo.
@@ -141,24 +146,29 @@ scripts/               # generador de íconos (sin dependencias)
    uno con su botón **Copiar**. El asunto y el nombre del ZIP se previsualizan
    con esos datos; sin XML se muestran las plantillas literales y el ZIP indica
    «Se calculará al cargar el XML».
-8. El checklist combina archivos y marcas manuales: un documento está listo si
+8. Si el perfil activa `showSatHelper` (JRC), aparece **Ayuda para la consulta
+   del SAT** junto a los datos del XML. Copia el folio fiscal y los RFC, abre
+   el portal del SAT en otra pestaña, resuelve el captcha y guarda el resultado
+   como PDF. Vuelve a la app y asígnalo a **Consulta de verificación de
+   comprobantes fiscales (SAT)**. La app no automatiza el portal ni el captcha.
+9. El checklist combina archivos y marcas manuales: un documento está listo si
    tiene al menos un archivo asignado o si lo marcaste a mano. Los avisos
    (slot simple con varios archivos, documentos faltantes, nombres repetidos,
    total mayor a 25 MB) **nunca bloquean**. Si dos nombres finales coinciden,
    cada tarjeta ofrece **Agregar sufijo (2)** para el siguiente número libre.
-9. En **Correo**, revisa o edita **Para**, **CC** y **Asunto**. Puedes escribir
+10. En **Correo**, revisa o edita **Para**, **CC** y **Asunto**. Puedes escribir
    varios correos separados por coma, espacio o punto y coma, pegarlos juntos o
    quitarlos con la × de cada chip. Los inválidos se quedan en el campo para
    corregirlos. El asunto se completa con el XML; si lo cambias a mano, ya no se
    sobrescribe. Usa **Copiar** para llevarte los datos a Gmail o **Abrir Gmail
    con el correo listo**.
-10. Revisa el **resumen del ZIP**: nombres finales, tamaño total y advertencias.
+11. Revisa el **resumen del ZIP**: nombres finales, tamaño total y advertencias.
     Puedes desmarcar **Incluir en el ZIP** en cualquier archivo. Si hay nombres
     repetidos, aplica el sufijo `(2)`, `(3)`… desde el mismo resumen. Toca
     **Generar ZIP** y luego **Descargar ZIP**.
-11. Abre Gmail con **Abrir Gmail con el correo listo** y adjunta el ZIP
+12. Abre Gmail con **Abrir Gmail con el correo listo** y adjunta el ZIP
     descargado con el clip (Adjuntar archivo) desde Descargas.
-12. Si cambias de cliente con archivos o marcas, la app pide confirmación y
+13. Si cambias de cliente con archivos o marcas, la app pide confirmación y
     reinicia el checklist, el área de trabajo, los datos del XML, el
     emparejamiento y el correo editado.
 
@@ -186,7 +196,8 @@ Variables disponibles: `{uuidSuffix}`, `{uuid}`, `{rfcEmisor}`,
 `{pairedBaseName}`.
 
 - `renameSuggestions`: textos sugeridos al renombrar archivos.
-- `satVerifyUrl`: portal del SAT que abre la ayuda de verificación.
+- `satVerifyUrl`: portal del SAT que abre la ayuda. Se usa solo en perfiles con
+  `showSatHelper: true`; debe ser una URL https.
 
 ### Agregar un cliente nuevo
 
@@ -216,6 +227,8 @@ Reglas:
 - `multiple: true`: el slot admite varios archivos.
 - `required`: solo afecta avisos del checklist; nunca bloquea el ZIP.
 - `isCfdiSource: true`: ese XML alimenta el UUID y los RFC del correo.
+- `showSatHelper: true`: muestra la ayuda del SAT (enlace al portal y datos
+  copiables). Requiere un documento de verificación en el checklist.
 - `pairsWith`: clave del documento con el que se empareja (p. ej. `"oc"`).
   Requiere `autoRenameTemplate`, por ejemplo `"Remision {pairedBaseName}"`.
 

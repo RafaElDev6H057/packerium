@@ -1,8 +1,8 @@
 # PROGRESS — Empaquetador de entregas
 
 > Seguimiento de los hitos de `AGENTS.md` (sección 14). Última revisión:
-> **7 de noviembre de 2026**, sobre la rama `main`, commit de código `793a03e`
-> (Hito 9).
+> **7 de noviembre de 2026**, sobre la rama `main`, commit de código `b950eff`
+> (Hito 10).
 >
 > Criterio de este documento: lo marcado como **Verificado** se comprobó en el
 > repositorio, en `package.json`/`package-lock.json` o ejecutando comandos. Lo
@@ -22,10 +22,11 @@
 | 7 | Correo editable | Completado |
 | 8 | Generación y descarga de ZIP (Compartir retirado en 8.1) | Completado |
 | 9 | OSSA: emparejamiento OC ↔ remisión | Completado |
-| 10 | Ayuda SAT para JRC | **Siguiente** |
-| 11 | Pulido PWA, pruebas en dispositivo, README y despliegue | No iniciado |
+| 10 | Ayuda SAT para JRC | Completado |
+| 11 | Pulido PWA, pruebas en dispositivo, README y despliegue | **Siguiente** |
 
-**Siguiente pendiente: Hito 10 — Ayuda SAT para JRC.**
+**Siguiente pendiente: Hito 11 — Pulido PWA, pruebas en dispositivo, README y
+despliegue.**
 
 ### Verificación del Hito 2 (histórica)
 
@@ -65,7 +66,8 @@ Hito 5 (20 archivos, +1880/−6), `70dae70` contiene el Hito 6 (15 archivos,
 contiene el Hito 8 (24 archivos, +2362/−49) y agrega `fflate` como dependencia
 de ejecución; `da2d4b0` contiene el Hito 8.1 (6 archivos, +73/−340), que retira
 Compartir; `793a03e` contiene el Hito 9 (21 archivos, +2484/−32), que agrega el
-emparejamiento de documentos.
+emparejamiento de documentos; `b950eff` contiene el Hito 10 (6 archivos,
++528/−1), que agrega la ayuda del SAT.
 
 No es posible verificar desde el historial si el Hito 1 se desarrolló antes de
 inicializar Git; lo que sí queda confirmado es **qué archivos quedaron incluidos
@@ -1008,6 +1010,54 @@ Modificados: `src/types/workspace.ts` (`pairedWithFileId`, `pairingOrder`),
 - Revisión a 360 px y prueba en el Galaxy A33 con 8 OCs y 8 remisiones:
   **No verificado** desde el repositorio.
 
+## 9.3. Hito 10 — Ayuda SAT para JRC
+
+**Fecha:** 7 de noviembre de 2026. **Commit del código:** `b950eff`.
+
+### Resultado funcional
+
+- `SatHelper.vue` solo aparece con `showSatHelper: true` (hoy, JRC) y se coloca
+  después de **Datos del XML**: primero se copian los datos y luego se asigna el
+  PDF del SAT en el checklist. Los demás perfiles no cambian.
+- **Abrir portal del SAT** abre
+  `https://verificacfdi.facturaelectronica.sat.gob.mx/` en otra pestaña
+  (`target="_blank"`, `rel="noopener noreferrer"`). Si `satVerifyUrl` no es una
+  URL https válida, el botón se oculta y se muestra un aviso.
+- **Folio fiscal (UUID)**, **RFC Emisor** y **RFC Receptor** salen del store
+  `cfdi` y usan `CopyButton`/`useClipboard`. Un RFC ausente se muestra como
+  «No disponible» sin botón. Sin XML se avisa y los botones quedan
+  deshabilitados; el portal sigue disponible.
+- Guía de cuatro pasos: copiar los datos (o usar la pestaña «Consulta por
+  archivo XML»), abrir el portal y resolver el captcha, guardar el PDF
+  (sugerencia de menús) y subirlo al documento de verificación.
+- Sin iframe, scraping, captcha automático ni prellenado por URL. Cambiar de
+  cliente, «Empezar de nuevo» o quitar el XML actualiza todo desde los stores.
+
+### Archivos
+
+Nuevos: `src/types/satHelper.ts`, `src/services/satHelper.ts` y su prueba
+(11 pruebas), `src/components/SatHelper.vue`. Modificados: `src/App.vue` y
+`src/assets/styles/main.css`. Sin dependencias nuevas.
+
+### Decisiones
+
+- `buildSatHelperState(client, config, cfdi)` es puro y devuelve visibilidad,
+  URL válida o `null`, aviso, campos con valor o `null`, aviso sin XML y pasos.
+- La URL se valida con `new URL` exigiendo `https:` y host; se conserva el texto
+  configurado. El paso final busca el documento por `verificacion` o por una
+  etiqueta con «verificación», con texto genérico si no existe.
+- La UI reutiliza los estilos de campos del panel CFDI y `CopyButton`; no se
+  duplica la lógica de portapapeles.
+
+### Verificación
+
+- `npm run test:run`: **20 archivos, 242 pruebas en verde** (11 nuevas).
+- `npm run build`: **sin errores**; bundle inicial **178.87 kB** (gzip 61.03 kB),
+  frente a 175.46 kB del Hito 9 (+3.41 kB; gzip +1.08 kB). PWA: 18 entradas.
+- `npm run lint`: **sin hallazgos**. `npm run preview -- --port 4182`: HTTP 200.
+- El flujo real en el portal del SAT (captcha incluido) y en el Galaxy A33:
+  **No verificado** desde el repositorio.
+
 ## 10. Decisiones técnicas vigentes
 
 Estas convenciones deben respetarse en los hitos siguientes:
@@ -1157,6 +1207,11 @@ Estas convenciones deben respetarse en los hitos siguientes:
     o quitar archivos. El ZIP usa el nombre visible y recibe los avisos de
     emparejamiento; el emparejamiento invalida el ZIP y las colisiones siguen
     bloqueando.
+41. **Ayuda SAT dirigida por el perfil**: `services/satHelper.ts` es puro y solo
+    devuelve estado para perfiles con `showSatHelper`. Valida que
+    `satVerifyUrl` sea https con host; si no, la UI oculta el botón y avisa. No
+    hay iframe, scraping, captcha automático ni prellenado por URL. La ayuda
+    reutiliza `CopyButton` y los estilos de campos del panel CFDI.
 
 ## 11. Limitaciones y pendientes conocidos
 
@@ -1179,21 +1234,21 @@ Estas convenciones deben respetarse en los hitos siguientes:
   en pantalla y el asunto manual no se sobrescribe. El `mailto:` sigue sin
   adjuntar el ZIP; el archivo se descarga desde la tarjeta «ZIP y envío» y se
   adjunta manualmente en Gmail.
-- **Ayuda SAT de JRC**: pendiente para el Hito 10. `showSatHelper` ya está en el
-  JSON y los RFC/UUID ya se pueden copiar, pero el enlace al portal y la ayuda
-  específica todavía no se muestran.
+- **Ayuda SAT de JRC**: implementada en el Hito 10. El portal se abre en una
+  pestaña nueva y los datos se copian del XML; la consulta, el captcha y la
+  descarga del PDF los hace el usuario. El flujo real en el portal del SAT y en
+  el Galaxy A33 queda **No verificado** desde el repositorio.
 - **Lectura de XML**: implementada en el Hito 5. Solo se lee el archivo asignado
   a un documento `isCfdiSource`; si el archivo no es XML o está mal formado se
   muestra el error y no se bloquea el resto del flujo.
 - Los **avisos de configuración** se muestran de forma global; incluyen, por
   ejemplo, clientes con `to` vacío aunque no sea el cliente activo.
-- **Hitos 10 y 11 no iniciados**: faltan la ayuda SAT para JRC y el pulido PWA
-  con pruebas en dispositivo.
+- **Hito 11 no iniciado**: falta el pulido PWA y las pruebas en dispositivo.
 - La revisión visual del Hito 2 a 360 × 800, la del Hito 3 a 360 px, la del
   Hito 4 a 360 px, la del Hito 5 a 360 px, la del Hito 6 a 360 px, la del
   Hito 7 a 360 px, la del Hito 8 a 360 px, la del Hito 8.1 a 360 px, la del
-  Hito 9 a 360 px y las pruebas en un Galaxy A33 real: **No verificado** desde
-  el repositorio.
+  Hito 9 a 360 px, la del Hito 10 a 360 px y las pruebas en un Galaxy A33 real:
+  **No verificado** desde el repositorio.
 - **Emparejamiento OC ↔ remisión**: implementado en el Hito 9. Queda **No
   verificado** en el dispositivo el flujo real con 8 OCs y 8 remisiones, sobre
   todo la legibilidad de los desplegables y del panel a 360 px. Las pruebas
@@ -1244,6 +1299,7 @@ npx vitest run src/services/zip.test.ts
 npx vitest run src/stores/zip.test.ts
 npx vitest run src/services/pairing.test.ts
 npx vitest run src/stores/pairing.test.ts
+npx vitest run src/services/satHelper.test.ts
 
 # Build para GitHub Pages bajo subruta
 VITE_BASE_PATH=/packerium/ npm run build
