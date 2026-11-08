@@ -358,7 +358,7 @@ watch(
         <dd>
           <code v-if="zipName">{{ zipName }}</code>
           <span v-else class="text-muted">
-            Se calculará al cargar el XML
+            Sin XML se usará paquete.zip
           </span>
         </dd>
       </div>
@@ -369,8 +369,8 @@ watch(
       {{ zipUnresolvedLabel }}.
     </p>
     <p v-else-if="cfdi.data" class="hint">
-      El nombre del ZIP usa los datos del XML cargado. El archivo se generará
-      en el siguiente paso.
+      El nombre del ZIP usa los datos del XML cargado. El archivo se genera en
+      el resumen del ZIP.
     </p>
   </section>
 </template>

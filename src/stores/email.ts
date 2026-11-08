@@ -232,5 +232,6 @@ export const useEmailStore = defineStore('email', () => {
     restoreProfileRecipients,
     setSubject,
     restoreAutomaticSubject,
+    resetFromClient,
   }
 })

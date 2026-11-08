@@ -4,6 +4,8 @@ import ClientSelect from '@/components/ClientSelect.vue'
 import EmailForm from '@/components/EmailForm.vue'
 import SlotChecklist from '@/components/SlotChecklist.vue'
 import WorkspacePanel from '@/components/WorkspacePanel.vue'
+import ZipActions from '@/components/ZipActions.vue'
+import ZipSummary from '@/components/ZipSummary.vue'
 import { useClientsStore } from '@/stores/clients'
 import { useSessionStore } from '@/stores/session'
 
@@ -12,11 +14,14 @@ const session = useSessionStore()
 </script>
 
 <template>
-  <div class="app">
+  <div
+    class="app"
+    :class="{ 'app--with-action-bar': session.currentClient }"
+  >
     <header class="app__header">
       <p class="app__eyebrow">Empaquetador</p>
       <h1 class="app__title">Entregas listas para enviar</h1>
-      <p class="app__subtitle">Hito 7 · Correo editable</p>
+      <p class="app__subtitle">Hito 8 · ZIP, descarga y compartir</p>
     </header>
 
     <main class="app__main">
@@ -45,6 +50,8 @@ const session = useSessionStore()
           <CfdiInfoPanel />
           <SlotChecklist />
           <EmailForm />
+          <ZipSummary />
+          <ZipActions />
         </template>
 
         <section v-else class="card card--muted" aria-labelledby="no-client-title">

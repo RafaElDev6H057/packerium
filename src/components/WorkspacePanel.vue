@@ -99,6 +99,10 @@ function handleUndoConversion(id: string): void {
   workspace.undoConversion(id)
 }
 
+function handleToggleIncluded(id: string, included: boolean): void {
+  workspace.setFileIncluded(id, included)
+}
+
 function handleRemove(id: string): void {
   const file = workspace.files.find((candidate) => candidate.id === id)
   if (!file) {
@@ -151,8 +155,8 @@ function dismissDuplicates(): void {
     >
       <p>
         <strong>Hay nombres finales repetidos:</strong> {{ collisionSummary }}.
-        El ZIP todavía no se genera, pero conviene ajustarlos o usar «Agregar
-        sufijo (2)» en cada tarjeta.
+        El ZIP no se puede generar mientras haya nombres repetidos. Ajusta los
+        nombres o usa «Agregar sufijo (2)» en cada tarjeta.
       </p>
     </div>
 
@@ -190,7 +194,7 @@ function dismissDuplicates(): void {
           :is-converting="workspace.convertingFileId === file.id"
           :conversion-busy="workspace.isConversionBusy"
           :conversion-error="workspace.conversionErrors[file.id] ?? ''"
-          :undo-disabled="workspace.zipGenerated"
+          :included="file.includedInZip"
           @assign="handleAssign"
           @remove="handleRemove"
           @preview="previewFile = $event"
@@ -199,6 +203,7 @@ function dismissDuplicates(): void {
           @add-suffix="handleAddSuffix"
           @convert="handleConvert"
           @undo-conversion="handleUndoConversion"
+          @toggle-included="handleToggleIncluded"
         />
       </div>
 
@@ -217,7 +222,7 @@ function dismissDuplicates(): void {
             :is-converting="workspace.convertingFileId === file.id"
             :conversion-busy="workspace.isConversionBusy"
             :conversion-error="workspace.conversionErrors[file.id] ?? ''"
-            :undo-disabled="workspace.zipGenerated"
+            :included="file.includedInZip"
             @assign="handleAssign"
             @remove="handleRemove"
             @preview="previewFile = $event"
@@ -226,6 +231,7 @@ function dismissDuplicates(): void {
             @add-suffix="handleAddSuffix"
             @convert="handleConvert"
             @undo-conversion="handleUndoConversion"
+            @toggle-included="handleToggleIncluded"
           />
         </div>
       </template>

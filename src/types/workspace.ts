@@ -68,6 +68,11 @@ export interface WorkFile {
   /** `key` del documento asignado; `null` significa «sin asignar». */
   slotKey: string | null
   /**
+   * Indica si el archivo entra al ZIP (Hito 8). Por defecto `true`, esté
+   * asignado o no. Vive solo en memoria.
+   */
+  includedInZip: boolean
+  /**
    * Orden de asignación durante la sesión. Se usa para elegir el primer archivo
    * asignado cuando un documento recibe varios (por ejemplo, dos XML).
    */

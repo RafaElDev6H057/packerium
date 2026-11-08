@@ -49,21 +49,16 @@ export const useWorkspaceStore = defineStore('workspace', () => {
   /** Último error de conversión por archivo, para mostrarlo en su tarjeta. */
   const conversionErrors = ref<Record<string, string>>({})
 
-  /**
-   * Bandera reservada para el Hito 8. Mientras el ZIP no se haya generado,
-   * «Deshacer conversión» está permitido.
-   *
-   * TODO(Hito 8): llamar a `markZipGenerated()` al generar el ZIP para que
-   * `undoConversion` deje de restaurar originales.
-   */
-  const zipGenerated = ref(false)
-
   /** Secuencia para recordar el orden de asignación durante la sesión. */
   let assignmentSequence = 0
 
   const hasFiles = computed(() => files.value.length > 0)
   const isConversionBusy = computed(() => convertingFileId.value !== null)
   const totalBytes = computed(() => totalFileSize(files.value))
+  const includedFiles = computed(() =>
+    files.value.filter((file) => file.includedInZip),
+  )
+  const includedBytes = computed(() => totalFileSize(includedFiles.value))
   const overAttachmentLimit = computed(() =>
     isOverAttachmentLimit(totalBytes.value),
   )
@@ -132,6 +127,16 @@ export const useWorkspaceStore = defineStore('workspace', () => {
   /** Quita la asignación sin borrar el archivo. */
   function unassignFile(id: string): void {
     assignFile(id, null)
+  }
+
+  /**
+   * Incluye o excluye el archivo del ZIP (Hito 8). Por defecto todos entran,
+   * estén asignados o no. Solo vive en memoria.
+   */
+  function setFileIncluded(id: string, included: boolean): void {
+    files.value = files.value.map((file) =>
+      file.id === id ? { ...file, includedInZip: included } : file,
+    )
   }
 
   /**
@@ -360,14 +365,10 @@ export const useWorkspaceStore = defineStore('workspace', () => {
   /**
    * Deshace una conversión y restaura el archivo original.
    *
-   * Devuelve `false` si no hay nada que deshacer o si el ZIP ya se generó
-   * (extensión prevista para el Hito 8).
+   * Siempre está disponible: el Hito 8 invalida el ZIP generado si la
+   * conversión cambia, en lugar de bloquear «Deshacer conversión».
    */
   function undoConversion(id: string): boolean {
-    if (zipGenerated.value) {
-      return false
-    }
-
     const target = files.value.find((candidate) => candidate.id === id)
     const original = target?.convertedFrom
     if (!target || !original) {
@@ -398,14 +399,6 @@ export const useWorkspaceStore = defineStore('workspace', () => {
     return true
   }
 
-  /**
-   * Punto de extensión del Hito 8: al generar el ZIP, «Deshacer conversión»
-   * deja de estar disponible.
-   */
-  function markZipGenerated(): void {
-    zipGenerated.value = true
-  }
-
   /** Reinicia el área de trabajo y libera todos los object URLs. */
   function reset(): void {
     for (const file of files.value) {
@@ -413,7 +406,6 @@ export const useWorkspaceStore = defineStore('workspace', () => {
     }
     files.value = []
     conversionErrors.value = {}
-    zipGenerated.value = false
   }
 
   return {
@@ -422,8 +414,9 @@ export const useWorkspaceStore = defineStore('workspace', () => {
     isConversionBusy,
     convertingFileId,
     conversionErrors,
-    zipGenerated,
     totalBytes,
+    includedFiles,
+    includedBytes,
     overAttachmentLimit,
     unassigned,
     assignedCounts,
@@ -433,12 +426,12 @@ export const useWorkspaceStore = defineStore('workspace', () => {
     removeFile,
     assignFile,
     unassignFile,
+    setFileIncluded,
     renameFile,
     restoreOriginalName,
     addSuffixToName,
     convertImageToPdf,
     undoConversion,
-    markZipGenerated,
     reset,
   }
 })

@@ -19,7 +19,7 @@ const {
   isConverting = false,
   conversionBusy = false,
   conversionError = '',
-  undoDisabled = false,
+  included = true,
 } = defineProps<{
   file: WorkFile
   documents: readonly DocumentDefinition[]
@@ -28,7 +28,7 @@ const {
   isConverting?: boolean
   conversionBusy?: boolean
   conversionError?: string
-  undoDisabled?: boolean
+  included?: boolean
 }>()
 
 const emit = defineEmits<{
@@ -40,6 +40,7 @@ const emit = defineEmits<{
   addSuffix: [id: string]
   convert: [id: string]
   undoConversion: [id: string]
+  toggleIncluded: [id: string, included: boolean]
 }>()
 
 const previewFailed = ref(false)
@@ -158,6 +159,14 @@ function handleConvert(): void {
   }
   emit('convert', file.id)
 }
+
+function handleInclude(event: Event): void {
+  const target = event.target
+  if (!(target instanceof HTMLInputElement)) {
+    return
+  }
+  emit('toggleIncluded', file.id, target.checked)
+}
 </script>
 
 <template>
@@ -194,6 +203,8 @@ function handleConvert(): void {
           <strong>{{ finalName }}</strong>
         </p>
         <span v-if="selectedSlot" class="badge badge--ready">Asignado</span>
+        <span v-else class="badge badge--pending">Sin asignar</span>
+        <span v-if="!included" class="badge badge--pending">Fuera del ZIP</span>
       </div>
     </div>
 
@@ -265,6 +276,16 @@ function handleConvert(): void {
       </select>
     </div>
 
+    <label class="file-card__include">
+      <input
+        type="checkbox"
+        :checked="included"
+        :disabled="isConverting"
+        @change="handleInclude"
+      />
+      <span>Incluir en el ZIP</span>
+    </label>
+
     <div class="file-card__actions">
       <button
         v-if="showThumbnail"
@@ -297,7 +318,7 @@ function handleConvert(): void {
         v-if="converted"
         type="button"
         class="button button--ghost"
-        :disabled="isConverting || undoDisabled"
+        :disabled="isConverting"
         @click="emit('undoConversion', file.id)"
       >
         Deshacer conversión

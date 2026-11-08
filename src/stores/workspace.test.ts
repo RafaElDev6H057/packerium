@@ -131,6 +131,27 @@ describe('useWorkspaceStore', () => {
       expect(revoke).toHaveBeenCalledWith(url)
     }
   })
+
+  it('incluye los archivos en el ZIP por defecto y permite excluirlos', () => {
+    const store = useWorkspaceStore()
+    const added = store.addFiles([
+      makeFile('factura.pdf', { size: 10 }),
+      makeFile('suelto.pdf', { size: 20 }),
+    ])
+    const [factura, suelto] = added.added
+
+    expect(store.files.every((file) => file.includedInZip)).toBe(true)
+    expect(store.includedFiles).toHaveLength(2)
+    expect(store.includedBytes).toBe(30)
+
+    store.setFileIncluded(suelto!.id, false)
+
+    expect(store.files.find((file) => file.id === suelto!.id)?.includedInZip).toBe(
+      false,
+    )
+    expect(store.includedFiles.map((file) => file.id)).toEqual([factura!.id])
+    expect(store.includedBytes).toBe(10)
+  })
 })
 
 describe('conversión de imagen a PDF', () => {
@@ -386,17 +407,6 @@ describe('conversión de imagen a PDF', () => {
       nameOrigin: 'original',
     })
     expect(finalNameOf(store.files[0]!)).toBe('remision.pdf')
-  })
-
-  it('no deshace la conversión si el ZIP ya se generó', async () => {
-    const store = useWorkspaceStore()
-    const image = addImage(store, 'remision.jpg')
-
-    await store.convertImageToPdf(image.id, fakeConverter())
-    store.markZipGenerated()
-
-    expect(store.undoConversion(image.id)).toBe(false)
-    expect(store.files[0]!.kind).toBe('pdf')
   })
 })
 

@@ -75,6 +75,15 @@ export const useSessionStore = defineStore('session', () => {
     workspace.reset()
   }
 
+  /**
+   * Reinicia el checklist y el área de trabajo conservando el cliente elegido.
+   * Se usa en «Empezar de nuevo» (Hito 8), un paquete tras otro.
+   */
+  function resetDelivery(): void {
+    resetChecklist()
+    workspace.reset()
+  }
+
   /** Marca o desmarca un documento de un solo archivo. */
   function toggleDocument(key: string): void {
     const document = findDocument(key)
@@ -110,6 +119,7 @@ export const useSessionStore = defineStore('session', () => {
     hasMarks,
     progress,
     selectClient,
+    resetDelivery,
     toggleDocument,
     incrementDocument,
     decrementDocument,

@@ -106,6 +106,12 @@ export const useCfdiStore = defineStore('cfdi', () => {
     entries.value = { [next.fileId]: next }
   }
 
+  /** Limpia los datos del CFDI conservando el cliente (Hito 8). */
+  function reset(): void {
+    loadSequence += 1
+    entries.value = {}
+  }
+
   async function readFile(file: WorkFile, requestId: number): Promise<void> {
     if (file.kind !== 'xml') {
       if (requestId !== loadSequence) {
@@ -212,5 +218,6 @@ export const useCfdiStore = defineStore('cfdi', () => {
     sourceFileName,
     extraSourceCount,
     cfdiSlotKeys,
+    reset,
   }
 })
