@@ -3,6 +3,7 @@ import CfdiInfoPanel from '@/components/CfdiInfoPanel.vue'
 import ClientSelect from '@/components/ClientSelect.vue'
 import EmailForm from '@/components/EmailForm.vue'
 import PairingPanel from '@/components/PairingPanel.vue'
+import SatHelper from '@/components/SatHelper.vue'
 import SlotChecklist from '@/components/SlotChecklist.vue'
 import WorkspacePanel from '@/components/WorkspacePanel.vue'
 import ZipActions from '@/components/ZipActions.vue'
@@ -22,7 +23,7 @@ const session = useSessionStore()
     <header class="app__header">
       <p class="app__eyebrow">Empaquetador</p>
       <h1 class="app__title">Entregas listas para enviar</h1>
-      <p class="app__subtitle">Hito 9 · Emparejamiento de documentos</p>
+      <p class="app__subtitle">Hito 10 · Ayuda SAT para JRC</p>
     </header>
 
     <main class="app__main">
@@ -50,6 +51,7 @@ const session = useSessionStore()
           <WorkspacePanel />
           <PairingPanel />
           <CfdiInfoPanel />
+          <SatHelper />
           <SlotChecklist />
           <EmailForm />
           <ZipSummary />
