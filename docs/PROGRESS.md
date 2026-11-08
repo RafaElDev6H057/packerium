@@ -1,8 +1,8 @@
 # PROGRESS — Empaquetador de entregas
 
 > Seguimiento de los hitos de `AGENTS.md` (sección 14). Última revisión:
-> **7 de noviembre de 2026**, sobre la rama `main`, commit de código `5db2a2b`
-> (Hito 7).
+> **7 de noviembre de 2026**, sobre la rama `main`, commit de código `4cb3ceb`
+> (Hito 8).
 >
 > Criterio de este documento: lo marcado como **Verificado** se comprobó en el
 > repositorio, en `package.json`/`package-lock.json` o ejecutando comandos. Lo
@@ -20,12 +20,12 @@
 | 5 | Lectura de XML (CFDI) | Completado |
 | 6 | Conversión imagen → PDF | Completado |
 | 7 | Correo editable | Completado |
-| 8 | Generación de ZIP y compartir | **Siguiente** |
-| 9 | OSSA: emparejamiento OC ↔ remisión | No iniciado |
+| 8 | Generación de ZIP y compartir | Completado |
+| 9 | OSSA: emparejamiento OC ↔ remisión | **Siguiente** |
 | 10 | Ayuda SAT para JRC | No iniciado |
 | 11 | Pulido PWA, pruebas en dispositivo, README y despliegue | No iniciado |
 
-**Siguiente pendiente: Hito 8 — Generación de ZIP y compartir.**
+**Siguiente pendiente: Hito 9 — Emparejamiento OC ↔ remisión.**
 
 ### Verificación del Hito 2 (histórica)
 
@@ -61,7 +61,9 @@ documento para el Hito 3, `0244693` limpia los avisos locales al cambiar de
 cliente, `86378d8` contiene el Hito 4 (13 archivos, +1085/−11), `3d7ad55`
 actualiza `PROGRESS.md` y `README.md` para el Hito 4, `26d328c` contiene el
 Hito 5 (20 archivos, +1880/−6), `70dae70` contiene el Hito 6 (15 archivos,
-+1569/−5) y `5db2a2b` contiene el Hito 7 (9 archivos, +1339/−117).
++1569/−5), `5db2a2b` contiene el Hito 7 (9 archivos, +1339/−117) y `4cb3ceb`
+contiene el Hito 8 (24 archivos, +2362/−49) y agrega `fflate` como dependencia
+de ejecución.
 
 No es posible verificar desde el historial si el Hito 1 se desarrolló antes de
 inicializar Git; lo que sí queda confirmado es **qué archivos quedaron incluidos
@@ -769,7 +771,101 @@ Modificados: `src/App.vue`, `src/components/CopyButton.vue` (prop `disabled`) y
   desde el repositorio. Los correos de las pruebas son ficticios
   (`persona@ejemplo.com`).
 
-## 9. Decisiones técnicas vigentes
+## 9. Hito 8 — Generación de ZIP, descarga y compartir
+
+**Fecha:** 7 de noviembre de 2026. **Commit del código:** `4cb3ceb`.
+
+### Resultado funcional
+
+- **Resumen previo** (`ZipSummary.vue`) con la lista final de archivos, su
+  nombre definitivo, el documento asignado («Sin asignar» cuando aplica), el
+  tamaño total, el nombre del ZIP y las advertencias. Las advertencias nunca
+  bloquean; solo bloquean **no tener archivos incluidos** y las **colisiones de
+  nombres** (comparadas sin distinguir mayúsculas). Cada colisión ofrece el
+  botón «Agregar sufijo (2)», que reutiliza `workspace.addSuffixToName`.
+- **Inclusión por archivo:** cada tarjeta tiene la casilla **«Incluir en el
+  ZIP»**, activada por defecto para todos (asignados y sin asignar). Desmarcarla
+  excluye el archivo sin quitarlo del área de trabajo.
+- **Imagen convertida:** en el ZIP va solo el PDF; la imagen original guardada
+  en `convertedFrom` no se empaqueta.
+- **Generar ZIP** procesa los archivos de uno en uno con progreso «Generando
+  ZIP… N de M · nombre». Usa `fflate` con `ZipPassThrough` (nivel 0) para PDF,
+  JPEG, PNG y formatos ya comprimidos, y `ZipDeflate` nivel 6 para XML y texto.
+  Los nombres van en UTF-8 y la fecha de cada entrada usa `lastModified` o la
+  fecha actual.
+- **Descargar ZIP** siempre está disponible (también antes de generar: genera
+  primero) y usa `<a download>` + `URL.createObjectURL`, con
+  `revokeObjectURL` diferido. **Compartir** comprueba `navigator.canShare`
+  antes de mostrarse; llama a `navigator.share({ files, title })` sin `text`.
+  Si el usuario cancela (`AbortError`) no hay error; `NotAllowedError` muestra
+  «ZIP listo, vuelve a tocar Compartir»; sin soporte o error se ofrece descargar
+  y adjuntar a mano.
+- **Barra fija inferior** con la acción principal: Generar → Compartir (o
+  Descargar si el navegador no comparte archivos), con `padding` de área segura.
+- La tarjeta de ZIP repite **Para**, **CC** y **Asunto** con botones de copiar y
+  conserva «Abrir correo (sin adjunto)» en el formulario de correo.
+- **Empezar de nuevo** (con confirmación) vacía archivos, checklist, CFDI,
+  correo editado y ZIP, revoca los object URLs y **conserva el cliente**.
+- **ZIP desactualizado:** si después de generarlo cambian archivos, nombres,
+  inclusión, XML, cliente o nombre del ZIP, el estado pasa a `stale` y se pide
+  regenerar. «Deshacer conversión» sigue disponible siempre y deja el ZIP
+  obsoleto en lugar de bloquearse.
+
+### Archivos
+
+Nuevos en `4cb3ceb`: `src/services/zipPlan.ts` y su prueba (8 pruebas),
+`src/services/zip.ts` y su prueba (7), `src/services/share.ts` y su prueba (8),
+`src/stores/zip.ts` y su prueba (10), `src/components/ZipSummary.vue` y
+`src/components/ZipActions.vue`.
+
+Modificados: `src/types/workspace.ts` (`includedInZip`),
+`src/services/workspace.ts`, `src/stores/workspace.ts` (`setFileIncluded`, se
+eliminó `markZipGenerated`), `src/stores/session.ts` (`resetDelivery`),
+`src/stores/cfdi.ts` y `src/stores/email.ts` (`reset`/`resetFromClient`),
+`src/components/FileCard.vue`, `WorkspacePanel.vue`, `EmailForm.vue`,
+`src/App.vue`, `src/assets/styles/main.css`, `package.json` y
+`package-lock.json`.
+
+### Decisiones
+
+- **`zipPlan.ts` es puro**: recibe archivos, documentos, marcas, plantilla,
+  correo y si hay CFDI; devuelve `{ entries, totalSize, zipName, warnings,
+  blockers, collisions }`. No depende de Vue ni Pinia.
+- **Nombre del ZIP:** `renderZipFileName` cuando hay XML; sin XML se usa
+  `paquete.zip` con advertencia. Las variables sin sustituir también advierten.
+- **Firma FNV-1a de 32 bits** sobre el nombre del ZIP y las líneas ordenadas
+  `nombre\0tamaño` de las entradas incluidas. Es la que detecta el estado
+  `stale`; no se guarda nada en disco.
+- **Streaming en lugar de armar todo en memoria:** `fflate` se importa con
+  `import()` dinámico (chunk aparte de **11.30 kB**, gzip 5.17 kB) y se usa la
+  API `Zip` con `ZipPassThrough`/`ZipDeflate`, cediendo el hilo entre archivos.
+  Se descartó `AsyncZipDeflate` porque los XML/texto son pequeños y el flujo
+  síncrono mantiene el progreso y la limpieza deterministas en el A33.
+- **`includedInZip` vive en `WorkFile`** (default `true`) y se cambia con
+  `setFileIncluded`; no hay persistencia.
+- **`services/share.ts` aísla las decisiones** de Web Share con un
+  `ShareNavigator` inyectable: `shared`, `cancelled`, `not-allowed`,
+  `unsupported` o `error`. Se usa un archivo sonda para saber si el navegador
+  soporta compartir antes de generar.
+- **Deshacer conversión no se bloquea** al generar: se eliminó
+  `markZipGenerated`/`zipGenerated` porque la firma ya invalida el ZIP.
+
+### Verificación
+
+- `npm run test:run`: **18 archivos, 211 pruebas en verde** (se agregaron 33 y
+  se ajustó la prueba obsoleta de `markZipGenerated`).
+- `npm run build`: **sin errores**; bundle inicial `index-*.js` de **158.24 kB**
+  (gzip 55.72 kB), chunk de `fflate` de **11.30 kB** (gzip 5.17 kB) y chunk de
+  pdf-lib de 428.46 kB. La PWA precacheó las entradas nuevas.
+- `npm run lint`: **sin hallazgos**.
+- `npm run preview -- --port 4180`: **HTTP 200**.
+- La generación real de un ZIP grande, el menú de compartir del **Galaxy A33**
+  hacia Gmail y si Gmail rellena el asunto: **No verificado** desde el
+  repositorio. Las pruebas cubren el ZIP con acentos/ñ y su lectura de vuelta,
+  la exclusión de imágenes convertidas, la invalidación del store y las
+  decisiones de compartir con un `navigator` falso.
+
+## 10. Decisiones técnicas vigentes
 
 Estas convenciones deben respetarse en los hitos siguientes:
 
@@ -853,9 +949,10 @@ Estas convenciones deben respetarse en los hitos siguientes:
     Las constantes viven en `config/imageToPdf.ts`.
 26. **Solo JPEG y PNG**: HEIC/HEIF y otros formatos muestran un aviso claro y no
     se convierten; no se agregan decodificadores. Una conversión a la vez.
-27. **Deshacer conversión** restaura el original y está disponible hasta que el
-    Hito 8 llame a `markZipGenerated()`. Restaurar el nombre original conserva
-    la extensión actual (`.pdf`).
+27. **Deshacer conversión** restaura el original y está disponible **siempre**
+    (se eliminó el bloqueo `markZipGenerated` del Hito 8: deshacer deja el ZIP
+    en estado `stale`). Restaurar el nombre original conserva la extensión
+    actual (`.pdf`).
 28. **Correo editable en memoria**: `services/emails.ts` es puro y
     `stores/email.ts` guarda `to`, `cc`, `subject`, `subjectEdited`, `toEdited`
     y `ccEdited`. El store se reinicia con un `watch` síncrono sobre
@@ -870,8 +967,37 @@ Estas convenciones deben respetarse en los hitos siguientes:
     mayúsculas conservando la primera forma y devuelve inválidos para que la UI
     los muestre. El `mailto:` no lleva cuerpo, usa coma entre destinatarios y
     `encodeURIComponent` para CC y asunto; sobre ~2000 caracteres solo advierte.
+31. **Resumen del ZIP puro**: `services/zipPlan.ts` recibe el estado y devuelve
+    `{ entries, totalSize, zipName, warnings, blockers, collisions }`. Solo
+    bloquean la ausencia de archivos incluidos y las colisiones de nombres; el
+    resto (checklist incompleto, correo vacío, variables sin sustituir, >25 MB,
+    slot simple con varios archivos) solo advierte.
+32. **`fflate` con import dinámico**: es la única dependencia de ejecución nueva
+    del Hito 8. Se usa la API `Zip` con `ZipPassThrough` (nivel 0) para
+    PDF/JPEG/PNG y `ZipDeflate` nivel 6 para XML/texto, procesando un archivo a
+    la vez con progreso. Los nombres van en UTF-8 y la fecha de entrada usa
+    `lastModified` o la fecha actual.
+33. **Estado del ZIP con firma**: `stores/zip.ts` usa
+    `idle | generating | ready | stale | error` y guarda el `File`, la firma y
+    el progreso. La firma
+    es FNV-1a de 32 bits sobre el nombre del ZIP y las líneas ordenadas
+    `nombre\0tamaño` de las entradas incluidas; si cambia cualquier cosa que
+    afecte al paquete, el estado pasa a `stale`. El ZIP se libera al cambiar de
+    cliente o con `reset()`. Sin persistencia.
+34. **Inclusión por archivo**: `WorkFile.includedInZip` (default `true`) y
+    `setFileIncluded` deciden qué entra al ZIP. Los archivos sin asignar se
+    incluyen por defecto y se marcan como «Sin asignar» en el resumen.
+35. **Compartir aislado y tolerante**: `services/share.ts` recibe un
+    `ShareNavigator` inyectable y devuelve
+    `shared | cancelled | not-allowed | unsupported | error`. Se comprueba
+    `canShare` antes de ofrecer el botón;
+    `navigator.share` recibe solo `{ files, title }` (sin `text`) y siempre queda
+    la descarga como respaldo.
+36. **Empezar de nuevo**: `session.resetDelivery()`, `cfdi.reset()`,
+    `email.resetFromClient()` y `zip.reset()` limpian la entrega y revocan los
+    object URLs, pero conservan el cliente seleccionado. Requiere confirmación.
 
-## 10. Limitaciones y pendientes conocidos
+## 11. Limitaciones y pendientes conocidos
 
 - **HEIC/HEIF** se detecta y se conserva, pero no se previsualiza ni se
   convierte; la tarjeta muestra un aviso para usar JPEG o PNG. No se agregó un
@@ -879,17 +1005,19 @@ Estas convenciones deben respetarse en los hitos siguientes:
 - **Conversión imagen → PDF**: implementada en el Hito 6. La UI convierte una
   imagen a la vez; `convertImagesToPdf` ya acepta un arreglo, pero juntar varias
   imágenes en un PDF queda para una fase posterior.
-- **Deshacer conversión**: hoy siempre está disponible. El bloqueo al generar
-  el ZIP se activará en el Hito 8 mediante `markZipGenerated()`, que ya existe.
-- El aviso de **25 MB** es solo informativo: el ZIP y el compartir son el
-  Hito 8. El nombre del ZIP ya se previsualiza con los datos del XML, pero el
-  archivo todavía no se genera.
-- **Colisiones de nombres**: hoy solo se advierten y el usuario aplica el
-  sufijo manualmente. El resumen previo y el bloqueo/validación final del ZIP
-  llegan en el Hito 8.
+- **Deshacer conversión**: implementado en el Hito 6 y disponible siempre. Si
+  se deshace después de generar el ZIP, el ZIP no se borra: queda `stale` y hay
+  que regenerarlo.
+- El aviso de **25 MB** es informativo: el resumen del ZIP advierte cuando el
+  total incluido supera ese tamaño, pero no bloquea. Gmail podría rechazar el
+  adjunto; la app no lo comprueba.
+- **Colisiones de nombres**: el resumen previo **bloquea** la generación hasta
+  que el usuario aplique el sufijo `(2)`, `(3)`… desde el mismo resumen. Las
+  tarjetas siguen advirtiendo antes de llegar al ZIP.
 - **Correo editable**: implementado en el Hito 7. Para, CC y Asunto se editan
-  en pantalla y el asunto manual no se sobrescribe. El `mailto:` no adjunta el
-  ZIP: el archivo y el menú de compartir llegan en el Hito 8.
+  en pantalla y el asunto manual no se sobrescribe. El `mailto:` sigue sin
+  adjuntar el ZIP; el archivo se descarga o se comparte desde la tarjeta «ZIP y
+  envío».
 - **Ayuda SAT de JRC**: pendiente para el Hito 10. `showSatHelper` ya está en el
   JSON y los RFC/UUID ya se pueden copiar, pero el enlace al portal y la ayuda
   específica todavía no se muestran.
@@ -898,12 +1026,18 @@ Estas convenciones deben respetarse en los hitos siguientes:
   muestra el error y no se bloquea el resto del flujo.
 - Los **avisos de configuración** se muestran de forma global; incluyen, por
   ejemplo, clientes con `to` vacío aunque no sea el cliente activo.
-- **Hitos 8 a 11 no iniciados**: faltan generación/compartir ZIP,
-  emparejamiento OC ↔ remisión, ayuda SAT y pulido PWA.
+- **Hitos 9 a 11 no iniciados**: faltan emparejamiento OC ↔ remisión, ayuda SAT
+  y pulido PWA.
 - La revisión visual del Hito 2 a 360 × 800, la del Hito 3 a 360 px, la del
   Hito 4 a 360 px, la del Hito 5 a 360 px, la del Hito 6 a 360 px, la del
-  Hito 7 a 360 px y las pruebas en un Galaxy A33 real: **No verificado** desde
-  el repositorio.
+  Hito 7 a 360 px, la del Hito 8 a 360 px y las pruebas en un Galaxy A33 real:
+  **No verificado** desde el repositorio.
+- **Compartir en el dispositivo**: la lógica de Web Share se probó con un
+  `navigator` falso. Falta comprobar en el Galaxy A33 que el menú del sistema
+  abra Gmail con el ZIP y si Gmail rellena el asunto al compartir.
+- **ZIP grande en el teléfono**: no se midió el rendimiento real con 8 OCs y 8
+  remisiones en el A33. `fflate` procesa un archivo a la vez, pero la memoria
+  disponible no se verificó.
 - La conversión real (canvas + pdf-lib) no se ejecutó desde el repositorio; las
   pruebas cubren la lógica pura y las transiciones del store con un convertidor
   falso. Falta probarla en el teléfono con fotos reales.
@@ -915,7 +1049,7 @@ Estas convenciones deben respetarse en los hitos siguientes:
   puede comprobar retroactivamente; solo se verificó el contenido de los
   commits actuales.
 
-## 11. Comandos útiles
+## 12. Comandos útiles
 
 ```bash
 npm install                  # instalar dependencias
@@ -938,6 +1072,10 @@ npx vitest run src/services/cfdi.test.ts
 npx vitest run src/services/imageToPdf.test.ts
 npx vitest run src/services/emails.test.ts
 npx vitest run src/stores/email.test.ts
+npx vitest run src/services/zipPlan.test.ts
+npx vitest run src/services/zip.test.ts
+npx vitest run src/services/share.test.ts
+npx vitest run src/stores/zip.test.ts
 
 # Build para GitHub Pages bajo subruta
 VITE_BASE_PATH=/packerium/ npm run build
@@ -947,7 +1085,7 @@ git log --oneline --stat
 git status --short
 ```
 
-## 12. Instrucciones de mantenimiento de este documento
+## 13. Instrucciones de mantenimiento de este documento
 
 Al terminar cada hito:
 
