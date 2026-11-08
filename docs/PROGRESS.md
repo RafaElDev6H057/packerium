@@ -1,8 +1,8 @@
 # PROGRESS — Empaquetador de entregas
 
 > Seguimiento de los hitos de `AGENTS.md` (sección 14). Última revisión:
-> **7 de noviembre de 2026**, sobre la rama `main`, commit de código `4cb3ceb`
-> (Hito 8).
+> **7 de noviembre de 2026**, sobre la rama `main`, commit de código `da2d4b0`
+> (Hito 8.1).
 >
 > Criterio de este documento: lo marcado como **Verificado** se comprobó en el
 > repositorio, en `package.json`/`package-lock.json` o ejecutando comandos. Lo
@@ -20,7 +20,7 @@
 | 5 | Lectura de XML (CFDI) | Completado |
 | 6 | Conversión imagen → PDF | Completado |
 | 7 | Correo editable | Completado |
-| 8 | Generación de ZIP y compartir | Completado |
+| 8 | Generación y descarga de ZIP (Compartir retirado en 8.1) | Completado |
 | 9 | OSSA: emparejamiento OC ↔ remisión | **Siguiente** |
 | 10 | Ayuda SAT para JRC | No iniciado |
 | 11 | Pulido PWA, pruebas en dispositivo, README y despliegue | No iniciado |
@@ -63,7 +63,8 @@ actualiza `PROGRESS.md` y `README.md` para el Hito 4, `26d328c` contiene el
 Hito 5 (20 archivos, +1880/−6), `70dae70` contiene el Hito 6 (15 archivos,
 +1569/−5), `5db2a2b` contiene el Hito 7 (9 archivos, +1339/−117) y `4cb3ceb`
 contiene el Hito 8 (24 archivos, +2362/−49) y agrega `fflate` como dependencia
-de ejecución.
+de ejecución; `da2d4b0` contiene el Hito 8.1 (6 archivos, +73/−340), que retira
+Compartir.
 
 No es posible verificar desde el historial si el Hito 1 se desarrolló antes de
 inicializar Git; lo que sí queda confirmado es **qué archivos quedaron incluidos
@@ -771,9 +772,15 @@ Modificados: `src/App.vue`, `src/components/CopyButton.vue` (prop `disabled`) y
   desde el repositorio. Los correos de las pruebas son ficticios
   (`persona@ejemplo.com`).
 
-## 9. Hito 8 — Generación de ZIP, descarga y compartir
+## 9. Hito 8 — Generación de ZIP y descarga
 
 **Fecha:** 7 de noviembre de 2026. **Commit del código:** `4cb3ceb`.
+
+> **Corrección del Hito 8.1:** esta sección describía un botón **Compartir**
+> con la Web Share API. En el Galaxy A33 (Chrome en Android) no compartía
+> archivos ZIP, así que el Hito 8.1 lo retiró por completo. El flujo vigente es
+> **Generar ZIP → Descargar ZIP → Abrir Gmail con el correo listo → adjuntar el
+> ZIP manualmente**. Ver la sección 9.1.
 
 ### Resultado funcional
 
@@ -795,15 +802,16 @@ Modificados: `src/App.vue`, `src/components/CopyButton.vue` (prop `disabled`) y
   fecha actual.
 - **Descargar ZIP** siempre está disponible (también antes de generar: genera
   primero) y usa `<a download>` + `URL.createObjectURL`, con
-  `revokeObjectURL` diferido. **Compartir** comprueba `navigator.canShare`
-  antes de mostrarse; llama a `navigator.share({ files, title })` sin `text`.
-  Si el usuario cancela (`AbortError`) no hay error; `NotAllowedError` muestra
-  «ZIP listo, vuelve a tocar Compartir»; sin soporte o error se ofrece descargar
-  y adjuntar a mano.
-- **Barra fija inferior** con la acción principal: Generar → Compartir (o
-  Descargar si el navegador no comparte archivos), con `padding` de área segura.
+  `revokeObjectURL` diferido. El envío se completa abriendo Gmail con el correo
+  listo y adjuntando el ZIP descargado. *(El Hito 8 incluía además un botón
+  Compartir con la Web Share API; se retiró en el Hito 8.1, ver sección 9.1.)*
+- **Barra fija inferior** con las acciones Generar ZIP → Descargar ZIP → Abrir
+  Gmail con el correo listo, con `padding` de área segura. La acción principal
+  cambia según el momento: Generar si no hay ZIP vigente; Descargar si está
+  listo.
 - La tarjeta de ZIP repite **Para**, **CC** y **Asunto** con botones de copiar y
-  conserva «Abrir correo (sin adjunto)» en el formulario de correo.
+  ofrece **Abrir Gmail con el correo listo** (el `mailto:` del formulario de
+  correo, renombrado en el Hito 8.1).
 - **Empezar de nuevo** (con confirmación) vacía archivos, checklist, CFDI,
   correo editado y ZIP, revoca los object URLs y **conserva el cliente**.
 - **ZIP desactualizado:** si después de generarlo cambian archivos, nombres,
@@ -814,9 +822,9 @@ Modificados: `src/App.vue`, `src/components/CopyButton.vue` (prop `disabled`) y
 ### Archivos
 
 Nuevos en `4cb3ceb`: `src/services/zipPlan.ts` y su prueba (8 pruebas),
-`src/services/zip.ts` y su prueba (7), `src/services/share.ts` y su prueba (8),
-`src/stores/zip.ts` y su prueba (10), `src/components/ZipSummary.vue` y
-`src/components/ZipActions.vue`.
+`src/services/zip.ts` y su prueba (7), `src/services/share.ts` y su prueba (8,
+**eliminados en el Hito 8.1**), `src/stores/zip.ts` y su prueba (10),
+`src/components/ZipSummary.vue` y `src/components/ZipActions.vue`.
 
 Modificados: `src/types/workspace.ts` (`includedInZip`),
 `src/services/workspace.ts`, `src/stores/workspace.ts` (`setFileIncluded`, se
@@ -843,27 +851,93 @@ eliminó `markZipGenerated`), `src/stores/session.ts` (`resetDelivery`),
   síncrono mantiene el progreso y la limpieza deterministas en el A33.
 - **`includedInZip` vive en `WorkFile`** (default `true`) y se cambia con
   `setFileIncluded`; no hay persistencia.
-- **`services/share.ts` aísla las decisiones** de Web Share con un
-  `ShareNavigator` inyectable: `shared`, `cancelled`, `not-allowed`,
-  `unsupported` o `error`. Se usa un archivo sonda para saber si el navegador
-  soporta compartir antes de generar.
+- **`services/share.ts` (retirado en el Hito 8.1)** aislaba las decisiones de
+  Web Share con un `ShareNavigator` inyectable. Se eliminó junto con sus
+  pruebas porque Chrome en Android no comparte archivos ZIP.
 - **Deshacer conversión no se bloquea** al generar: se eliminó
   `markZipGenerated`/`zipGenerated` porque la firma ya invalida el ZIP.
 
 ### Verificación
 
-- `npm run test:run`: **18 archivos, 211 pruebas en verde** (se agregaron 33 y
-  se ajustó la prueba obsoleta de `markZipGenerated`).
-- `npm run build`: **sin errores**; bundle inicial `index-*.js` de **158.24 kB**
-  (gzip 55.72 kB), chunk de `fflate` de **11.30 kB** (gzip 5.17 kB) y chunk de
-  pdf-lib de 428.46 kB. La PWA precacheó las entradas nuevas.
+- `npm run test:run` (en el Hito 8): **18 archivos, 211 pruebas en verde** (se
+  agregaron 33 y se ajustó la prueba obsoleta de `markZipGenerated`). Tras el
+  Hito 8.1 quedan **17 archivos, 203 pruebas** (se eliminaron 8 de Compartir).
+- `npm run build` (en el Hito 8): **sin errores**; bundle inicial `index-*.js`
+  de **158.24 kB** (gzip 55.72 kB), chunk de `fflate` de **11.30 kB**
+  (gzip 5.17 kB) y chunk de pdf-lib de 428.46 kB. La PWA precacheó las entradas
+  nuevas.
 - `npm run lint`: **sin hallazgos**.
 - `npm run preview -- --port 4180`: **HTTP 200**.
-- La generación real de un ZIP grande, el menú de compartir del **Galaxy A33**
-  hacia Gmail y si Gmail rellena el asunto: **No verificado** desde el
-  repositorio. Las pruebas cubren el ZIP con acentos/ñ y su lectura de vuelta,
-  la exclusión de imágenes convertidas, la invalidación del store y las
-  decisiones de compartir con un `navigator` falso.
+- La generación real de un ZIP grande y el flujo completo en el **Galaxy A33**:
+  **No verificado** desde el repositorio. Las pruebas cubren el ZIP con
+  acentos/ñ y su lectura de vuelta, la exclusión de imágenes convertidas y la
+  invalidación del store.
+
+## 9.1. Hito 8.1 — Retiro de Compartir
+
+**Fecha:** 7 de noviembre de 2026. **Commit del código:** `da2d4b0`.
+
+### Motivo
+
+En el **Galaxy A33** (Chrome en Android, app desplegada con HTTPS), el botón
+**Compartir** no hacía nada: Chrome en Android no permite compartir archivos
+**ZIP** con la Web Share API. Es una **hipótesis respaldada por la prueba del
+usuario en el dispositivo real**; no se midió con `navigator.canShare` ni se
+registró el error exacto del navegador. Decisión del usuario: retirar la función
+por completo.
+
+Flujo vigente: **Generar ZIP → Descargar ZIP → Abrir Gmail con el correo listo
+→ adjuntar el ZIP manualmente** con el clip (Adjuntar archivo) desde Descargas.
+
+### Qué se retiró
+
+- El botón **Compartir** de la tarjeta y de la barra fija, junto con sus textos
+  y mensajes (`AbortError`, `NotAllowedError`, «ZIP compartido», etc.).
+- `src/services/share.ts` y `src/services/share.test.ts` (**8 pruebas**):
+  `canShareZip`, `shareZipFile`, `createShareProbeFile`, `ShareNavigator`,
+  `ShareOutcome` y el archivo sonda.
+- No había CSS exclusivo de Compartir; `.zip-message` sigue usándose para los
+  mensajes de generación y descarga.
+
+### Ajustes de interfaz
+
+- El botón «Abrir correo (sin adjunto)» ahora se llama **«Abrir Gmail con el
+  correo listo»** (en `EmailForm.vue` y en la tarjeta del ZIP).
+- Bajo las acciones se muestra: «Después de descargar el ZIP, adjúntalo en Gmail
+  con el clip (Adjuntar archivo) desde Descargas.»
+- La barra fija inferior ordena **Generar ZIP → Descargar ZIP → Abrir Gmail con
+  el correo listo**. La acción principal cambia: Generar si no hay ZIP vigente;
+  Descargar si está listo. En 360 px se acomoda en dos filas sin scroll
+  horizontal (Generar/Descargar arriba; Gmail abajo a todo el ancho).
+
+### Qué no cambió
+
+Generación con `fflate` (niveles, progreso, UTF-8), resumen previo, bloqueos y
+advertencias, inclusión por archivo, estados `idle | generating | ready |
+stale | error`, invalidación por firma, descarga, copiar Para/CC/Asunto,
+`mailto:`, «Empezar de nuevo» y «Deshacer conversión». Sin dependencias nuevas.
+
+### Archivos
+
+Eliminados: `src/services/share.ts` y `src/services/share.test.ts`.
+
+Modificados: `src/components/ZipActions.vue`, `src/components/EmailForm.vue`,
+`src/App.vue` (subtítulo «Hito 8 · ZIP y descarga»),
+`src/assets/styles/main.css` (barra fija de tres acciones), `README.md` y este
+documento.
+
+### Verificación
+
+- `npm run test:run`: **17 archivos, 203 pruebas en verde** (211 − 8 de
+  Compartir; el resto sigue pasando).
+- `npm run build`: **sin errores**; bundle inicial **157.26 kB**
+  (gzip 55.23 kB), antes **158.24 kB** (gzip 55.72 kB): **−0.98 kB** (gzip
+  −0.49 kB). El chunk de `fflate` sigue en 11.30 kB y el de pdf-lib en 428.46 kB.
+- `npm run lint`: **sin hallazgos**.
+- `npm run preview -- --port 4181`: **HTTP 200**.
+- Búsqueda en `src/` de `share`, `canShare` y `Compartir`: **sin resultados**.
+- El flujo real de descargar el ZIP y adjuntarlo en Gmail desde el Galaxy A33:
+  **No verificado** desde el repositorio.
 
 ## 10. Decisiones técnicas vigentes
 
@@ -987,12 +1061,11 @@ Estas convenciones deben respetarse en los hitos siguientes:
 34. **Inclusión por archivo**: `WorkFile.includedInZip` (default `true`) y
     `setFileIncluded` deciden qué entra al ZIP. Los archivos sin asignar se
     incluyen por defecto y se marcan como «Sin asignar» en el resumen.
-35. **Compartir aislado y tolerante**: `services/share.ts` recibe un
-    `ShareNavigator` inyectable y devuelve
-    `shared | cancelled | not-allowed | unsupported | error`. Se comprueba
-    `canShare` antes de ofrecer el botón;
-    `navigator.share` recibe solo `{ files, title }` (sin `text`) y siempre queda
-    la descarga como respaldo.
+35. **Sin Web Share API**: el Hito 8.1 retiró el botón Compartir y
+    `services/share.ts` porque Chrome en Android no comparte archivos ZIP. El
+    flujo es **Generar → Descargar → Abrir Gmail con el correo listo → adjuntar
+    el ZIP manualmente**. No se debe reintroducir `navigator.share` sin una
+    prueba real en el dispositivo que lo justifique.
 36. **Empezar de nuevo**: `session.resetDelivery()`, `cfdi.reset()`,
     `email.resetFromClient()` y `zip.reset()` limpian la entrega y revocan los
     object URLs, pero conservan el cliente seleccionado. Requiere confirmación.
@@ -1016,8 +1089,8 @@ Estas convenciones deben respetarse en los hitos siguientes:
   tarjetas siguen advirtiendo antes de llegar al ZIP.
 - **Correo editable**: implementado en el Hito 7. Para, CC y Asunto se editan
   en pantalla y el asunto manual no se sobrescribe. El `mailto:` sigue sin
-  adjuntar el ZIP; el archivo se descarga o se comparte desde la tarjeta «ZIP y
-  envío».
+  adjuntar el ZIP; el archivo se descarga desde la tarjeta «ZIP y envío» y se
+  adjunta manualmente en Gmail.
 - **Ayuda SAT de JRC**: pendiente para el Hito 10. `showSatHelper` ya está en el
   JSON y los RFC/UUID ya se pueden copiar, pero el enlace al portal y la ayuda
   específica todavía no se muestran.
@@ -1030,11 +1103,12 @@ Estas convenciones deben respetarse en los hitos siguientes:
   y pulido PWA.
 - La revisión visual del Hito 2 a 360 × 800, la del Hito 3 a 360 px, la del
   Hito 4 a 360 px, la del Hito 5 a 360 px, la del Hito 6 a 360 px, la del
-  Hito 7 a 360 px, la del Hito 8 a 360 px y las pruebas en un Galaxy A33 real:
-  **No verificado** desde el repositorio.
-- **Compartir en el dispositivo**: la lógica de Web Share se probó con un
-  `navigator` falso. Falta comprobar en el Galaxy A33 que el menú del sistema
-  abra Gmail con el ZIP y si Gmail rellena el asunto al compartir.
+  Hito 7 a 360 px, la del Hito 8 a 360 px, la del Hito 8.1 a 360 px y las
+  pruebas en un Galaxy A33 real: **No verificado** desde el repositorio.
+- **Compartir retirado**: Chrome en Android no compartía el ZIP con la Web
+  Share API en el Galaxy A33. La app ya no ofrece Compartir; el usuario descarga
+  el ZIP y lo adjunta a mano en Gmail. El flujo manual completo en el
+  dispositivo sigue **No verificado** desde el repositorio.
 - **ZIP grande en el teléfono**: no se midió el rendimiento real con 8 OCs y 8
   remisiones en el A33. `fflate` procesa un archivo a la vez, pero la memoria
   disponible no se verificó.
@@ -1074,7 +1148,6 @@ npx vitest run src/services/emails.test.ts
 npx vitest run src/stores/email.test.ts
 npx vitest run src/services/zipPlan.test.ts
 npx vitest run src/services/zip.test.ts
-npx vitest run src/services/share.test.ts
 npx vitest run src/stores/zip.test.ts
 
 # Build para GitHub Pages bajo subruta

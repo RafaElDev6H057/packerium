@@ -30,7 +30,11 @@ suben documentos a ningún servidor.
 - [x] **Hito 7 — Correo editable**: Para y CC como chips, asunto automático o
       manual que no se sobrescribe, botones de copiar y `mailto:` de respaldo
       sin adjunto. Sin persistencia.
-- [ ] Hito 8 — Generación de ZIP y compartir
+- [x] **Hito 8 — Generación y descarga de ZIP**: resumen previo, inclusión por
+      archivo, generación con `fflate` y descarga. El envío se completa abriendo
+      Gmail con el correo listo y adjuntando el ZIP descargado. Sin persistencia.
+      *(Hito 8.1 retiró el botón Compartir: Chrome en Android no comparte archivos
+      ZIP con la Web Share API.)*
 - [ ] Hito 9 — OSSA: emparejamiento OC ↔ remisión
 - [ ] Hito 10 — Ayuda SAT para JRC
 - [ ] Hito 11 — Pulido PWA, pruebas en dispositivo y despliegue
@@ -99,7 +103,7 @@ public/                # íconos PWA y favicon
 scripts/               # generador de íconos (sin dependencias)
 ```
 
-## Uso (Hitos 3 a 7)
+## Uso (Hitos 3 a 8)
 
 1. Elige un cliente en el desplegable. Se cargan sus documentos y sus datos
    de correo.
@@ -128,11 +132,17 @@ scripts/               # generador de íconos (sin dependencias)
    varios correos separados por coma, espacio o punto y coma, pegarlos juntos o
    quitarlos con la × de cada chip. Los inválidos se quedan en el campo para
    corregirlos. El asunto se completa con el XML; si lo cambias a mano, ya no se
-   sobrescribe. Usa **Copiar** para llevarte los datos a Gmail o **Abrir correo
-   (sin adjunto)** como respaldo; el ZIP se adjuntará manualmente en el Hito 8.
-9. Si cambias de cliente con archivos o marcas, la app pide confirmación y
-   reinicia el checklist, el área de trabajo, los datos del XML y el correo
-   editado.
+   sobrescribe. Usa **Copiar** para llevarte los datos a Gmail o **Abrir Gmail
+   con el correo listo**.
+9. Revisa el **resumen del ZIP**: nombres finales, tamaño total y advertencias.
+   Puedes desmarcar **Incluir en el ZIP** en cualquier archivo. Si hay nombres
+   repetidos, aplica el sufijo `(2)`, `(3)`… desde el mismo resumen. Toca
+   **Generar ZIP** y luego **Descargar ZIP**.
+10. Abre Gmail con **Abrir Gmail con el correo listo** y adjunta el ZIP
+    descargado con el clip (Adjuntar archivo) desde Descargas.
+11. Si cambias de cliente con archivos o marcas, la app pide confirmación y
+    reinicia el checklist, el área de trabajo, los datos del XML y el correo
+    editado.
 
 > Nada se guarda en el teléfono: al recargar la app se empieza de cero. Los
 > archivos no se suben a ningún servidor.
@@ -198,8 +208,8 @@ Reglas:
 ## Despliegue
 
 Es una app estática: publica la carpeta `dist/` en Netlify, Cloudflare Pages o
-GitHub Pages (siempre con HTTPS para que funcione el service worker y el
-compartir archivos).
+GitHub Pages (siempre con HTTPS para que funcione el service worker y la PWA
+instalable).
 
 - **Netlify / dominio propio**: `npm run build` y publica `dist/`.
 - **GitHub Pages bajo subruta** (por ejemplo `/packerium/`):
@@ -325,3 +335,17 @@ repositorio.
 - **Nueva devDependency `happy-dom`**: Vitest corre en entorno `node` y no
   incluye `DOMParser`. Se usa **solo en las pruebas** de CFDI, del store y del
   portapapeles; la app no la importa ni la incluye en el build.
+
+## Decisiones del Hito 8
+
+- **Generación y descarga**: el resumen es puro (`services/zipPlan.ts`), el ZIP
+  se arma con `fflate` cargado con `import()` dinámico y la descarga usa
+  `<a download>` + `URL.createObjectURL`. La imagen convertida a PDF no entra al
+  ZIP.
+- **Sin botón Compartir**: el Hito 8 lo incluyó con la Web Share API, pero en el
+  Galaxy A33 (Chrome en Android) no compartía archivos ZIP. El Hito 8.1 lo
+  retiró por completo. El flujo vigente es **Generar ZIP → Descargar ZIP →
+  Abrir Gmail con el correo listo → adjuntar el ZIP manualmente**.
+- **Estado del ZIP**: `idle | generating | ready | stale | error` con una firma
+  del contenido; cualquier cambio deja el ZIP desactualizado y hay que
+  regenerarlo. Sin persistencia.
