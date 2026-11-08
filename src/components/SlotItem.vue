@@ -1,10 +1,12 @@
 <script setup lang="ts">
 import { computed } from 'vue'
 
-import { finalNameOf } from '@/services/naming'
 import { isSlotReady } from '@/services/workspace'
+import { usePairingStore } from '@/stores/pairing'
 import type { DocumentDefinition } from '@/types/client'
 import type { WorkFile } from '@/types/workspace'
+
+const pairing = usePairingStore()
 
 const { document, manualCount, assignedCount, files } = defineProps<{
   document: DocumentDefinition
@@ -72,6 +74,10 @@ function fileIcon(file: WorkFile): string {
   if (file.kind === 'image') return 'IMG'
   return 'FILE'
 }
+
+function fileDisplayName(file: WorkFile): string {
+  return pairing.displayName(file)
+}
 </script>
 
 <template>
@@ -94,7 +100,7 @@ function fileIcon(file: WorkFile): string {
       <ul v-if="files.length" class="slot__files">
         <li v-for="file in files" :key="file.id" class="slot__file">
           <span class="slot__file-icon" aria-hidden="true">{{ fileIcon(file) }}</span>
-          <span class="slot__file-name">{{ finalNameOf(file) }}</span>
+          <span class="slot__file-name">{{ fileDisplayName(file) }}</span>
         </li>
       </ul>
       <p v-else class="slot__no-files">Sin archivos asignados.</p>

@@ -77,6 +77,16 @@ export interface WorkFile {
    * asignado cuando un documento recibe varios (por ejemplo, dos XML).
    */
   assignmentOrder: number | null
+  /**
+   * Id del archivo con el que está emparejado (Hito 9), o `null` si no tiene
+   * pareja. Para OSSA es la orden de compra de una remisión.
+   */
+  pairedWithFileId: string | null
+  /**
+   * Secuencia de sesión que registra cuándo se hizo el emparejamiento. Se usa
+   * para asignar los sufijos `(2)`, `(3)`… de forma determinista.
+   */
+  pairingOrder: number | null
   /** Fecha de modificación del archivo original (se usa para duplicados). */
   lastModified: number
   /** `true` para HEIC/HEIF, que no todos los navegadores pueden mostrar. */

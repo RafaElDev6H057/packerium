@@ -2,10 +2,10 @@
 import { computed } from 'vue'
 
 import { formatFileSize } from '@/services/workspace'
-import { useWorkspaceStore } from '@/stores/workspace'
+import { usePairingStore } from '@/stores/pairing'
 import { useZipStore } from '@/stores/zip'
 
-const workspace = useWorkspaceStore()
+const pairing = usePairingStore()
 const zip = useZipStore()
 
 const plan = computed(() => zip.plan)
@@ -24,7 +24,7 @@ function entryName(fileId: string): string {
 }
 
 function addSuffix(fileId: string): void {
-  workspace.addSuffixToName(fileId)
+  pairing.addSuffixToName(fileId)
 }
 </script>
 

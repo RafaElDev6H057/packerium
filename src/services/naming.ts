@@ -75,9 +75,18 @@ export function splitFileName(name: string): FileNameParts {
   }
 }
 
-/** Une la base editable con la extensión fija. */
-export function finalNameOf(file: NamePartsLike): string {
-  return `${file.baseName}${file.nameExtension}`
+/**
+ * Une la base editable con la extensión fija.
+ *
+ * `autoBaseName` permite que el Hito 9 derive el nombre final a partir del
+ * emparejamiento sin guardar un nombre duplicado en el `WorkFile`. Cuando es
+ * `null` o se omite, se usa la base editable normal.
+ */
+export function finalNameOf(
+  file: NamePartsLike,
+  autoBaseName: string | null = null,
+): string {
+  return `${autoBaseName ?? file.baseName}${file.nameExtension}`
 }
 
 /** Quita espacios de los extremos y colapsa los espacios repetidos. */

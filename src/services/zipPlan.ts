@@ -57,6 +57,8 @@ export interface ZipPlanInput {
   cc: readonly string[]
   subject: string
   subjectUnresolved: readonly TemplateVariable[]
+  /** Avisos de emparejamiento (Hito 9). Nunca bloquean. */
+  pairingWarnings?: readonly string[]
 }
 
 export interface ZipPlan {
@@ -189,6 +191,10 @@ export function buildZipPlan(input: ZipPlanInput): ZipPlan {
     warnings.push(
       `El total incluido (${formatFileSize(totalSize)}) supera los 25 MB habituales de un adjunto de Gmail.`,
     )
+  }
+
+  if (input.pairingWarnings) {
+    warnings.push(...input.pairingWarnings)
   }
 
   for (const document of input.documents) {

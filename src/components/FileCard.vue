@@ -6,9 +6,10 @@ import {
   conversionUnavailableReason,
   isConvertibleImage,
 } from '@/services/imageToPdf'
-import { finalNameOf } from '@/services/naming'
+import { MAX_BASE_NAME_LENGTH, finalNameOf } from '@/services/naming'
 import { formatFileSize } from '@/services/workspace'
 import type { DocumentDefinition } from '@/types/client'
+import type { PairingCardContext, PairingOption } from '@/types/pairing'
 import type { WorkFile } from '@/types/workspace'
 
 const {
@@ -20,6 +21,8 @@ const {
   conversionBusy = false,
   conversionError = '',
   included = true,
+  displayName,
+  pairingContext = null,
 } = defineProps<{
   file: WorkFile
   documents: readonly DocumentDefinition[]
@@ -29,6 +32,10 @@ const {
   conversionBusy?: boolean
   conversionError?: string
   included?: boolean
+  /** Nombre final ya resuelto (puede venir del emparejamiento). */
+  displayName?: string
+  /** Datos de emparejamiento; `null` si el documento no lo usa. */
+  pairingContext?: PairingCardContext | null
 }>()
 
 const emit = defineEmits<{
@@ -41,6 +48,8 @@ const emit = defineEmits<{
   convert: [id: string]
   undoConversion: [id: string]
   toggleIncluded: [id: string, included: boolean]
+  pair: [sourceId: string, targetId: string | null]
+  useAutoName: [id: string]
 }>()
 
 const previewFailed = ref(false)
@@ -60,8 +69,38 @@ watch(
   },
 )
 
-const finalName = computed(() => finalNameOf(file))
+const finalName = computed(() => displayName ?? finalNameOf(file))
 const nameChanged = computed(() => finalName.value !== file.originalName)
+
+/** Al renombrar, se parte del nombre automático visible si está activo. */
+const renameBaseName = computed(() =>
+  pairingContext?.isAuto && pairingContext.autoBaseName
+    ? pairingContext.autoBaseName
+    : file.baseName,
+)
+
+const selectedPairingOption = computed<PairingOption | null>(() => {
+  const targetId = pairingContext?.pairedWithFileId
+  if (!targetId) {
+    return null
+  }
+  return (
+    pairingContext?.options.find((option) => option.id === targetId) ?? null
+  )
+})
+
+function pairingIcon(option: PairingOption): string {
+  if (option.kind === 'pdf') return 'PDF'
+  if (option.kind === 'xml') return 'XML'
+  if (option.kind === 'image') return 'IMG'
+  return 'FILE'
+}
+
+function hasPairingThumbnail(option: PairingOption): boolean {
+  return (
+    option.kind === 'image' && !option.isHeic && option.objectUrl !== null
+  )
+}
 
 const selectedSlot = computed(() => {
   if (file.slotKey === null) {
@@ -167,6 +206,14 @@ function handleInclude(event: Event): void {
   }
   emit('toggleIncluded', file.id, target.checked)
 }
+
+function handlePair(event: Event): void {
+  const select = event.target
+  if (!(select instanceof HTMLSelectElement)) {
+    return
+  }
+  emit('pair', file.id, select.value === '' ? null : select.value)
+}
 </script>
 
 <template>
@@ -204,6 +251,7 @@ function handleInclude(event: Event): void {
         </p>
         <span v-if="selectedSlot" class="badge badge--ready">Asignado</span>
         <span v-else class="badge badge--pending">Sin asignar</span>
+        <span v-if="pairingContext?.isAuto" class="badge">Nombre automático</span>
         <span v-if="!included" class="badge badge--pending">Fuera del ZIP</span>
       </div>
     </div>
@@ -223,6 +271,58 @@ function handleInclude(event: Event): void {
     <p v-if="conversionError" class="file-card__conversion-error" role="alert">
       {{ conversionError }}
     </p>
+
+    <p
+      v-if="pairingContext?.invalidPairing"
+      class="file-card__notice"
+      role="status"
+    >
+      La pareja guardada ya no está disponible. El nombre volvió a su base
+      original.
+    </p>
+
+    <p
+      v-if="pairingContext?.isAuto && pairingContext.autoSuffix"
+      class="file-card__notice"
+      role="status"
+    >
+      El sufijo se agregó automáticamente porque hay varios archivos
+      emparejados con el mismo elemento de «{{ pairingContext.targetLabel }}».
+    </p>
+
+    <p
+      v-if="pairingContext?.isAuto && pairingContext.truncated"
+      class="file-card__notice"
+      role="status"
+    >
+      El nombre automático se acortó para respetar el límite de
+      {{ MAX_BASE_NAME_LENGTH }} caracteres.
+    </p>
+
+    <div
+      v-if="
+        pairingContext &&
+        pairingContext.pairedWithFileId &&
+        !pairingContext.invalidPairing &&
+        !pairingContext.isAuto
+      "
+      class="file-card__pairing-note"
+      role="status"
+    >
+      <p v-if="file.nameOrigin === 'manual'">
+        Nombre editado a mano; ya no sigue a «{{ pairingContext.targetLabel }}».
+      </p>
+      <p v-else>
+        Nombre restaurado; no sigue a «{{ pairingContext.targetLabel }}».
+      </p>
+      <button
+        type="button"
+        class="button button--ghost"
+        @click="emit('useAutoName', file.id)"
+      >
+        Usar nombre automático
+      </button>
+    </div>
 
     <div v-if="isConverting" class="file-card__progress" role="status">
       <span class="file-card__spinner" aria-hidden="true"></span>
@@ -245,7 +345,7 @@ function handleInclude(event: Event): void {
 
     <RenameField
       v-if="renameOpen"
-      :base-name="file.baseName"
+      :base-name="renameBaseName"
       :name-extension="file.nameExtension"
       :original-name="file.originalName"
       :suggestions="renameSuggestions"
@@ -274,6 +374,45 @@ function handleInclude(event: Event): void {
           {{ document.label }}
         </option>
       </select>
+    </div>
+
+    <div v-if="pairingContext" class="field field--compact">
+      <label class="field__label" :for="`pair-${file.id}`">
+        Emparejar con: {{ pairingContext.targetLabel }}
+      </label>
+      <select
+        :id="`pair-${file.id}`"
+        class="select"
+        :value="pairingContext.pairedWithFileId ?? ''"
+        :disabled="isConverting"
+        @change="handlePair"
+      >
+        <option value="">Sin emparejar</option>
+        <option
+          v-for="option in pairingContext.options"
+          :key="option.id"
+          :value="option.id"
+        >
+          {{ pairingIcon(option) }} · {{ option.name }}
+        </option>
+      </select>
+
+      <div v-if="selectedPairingOption" class="pairing-preview">
+        <img
+          v-if="hasPairingThumbnail(selectedPairingOption)"
+          class="pairing-preview__thumb"
+          :src="selectedPairingOption.objectUrl ?? ''"
+          alt=""
+          loading="lazy"
+          decoding="async"
+        />
+        <span v-else class="pairing-preview__icon" aria-hidden="true">
+          {{ pairingIcon(selectedPairingOption) }}
+        </span>
+        <span class="pairing-preview__name">
+          {{ selectedPairingOption.name }}
+        </span>
+      </div>
     </div>
 
     <label class="file-card__include">

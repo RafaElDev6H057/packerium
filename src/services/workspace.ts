@@ -91,6 +91,8 @@ export function createWorkFile(
     slotKey: null,
     includedInZip: true,
     assignmentOrder: null,
+    pairedWithFileId: null,
+    pairingOrder: null,
     lastModified: file.lastModified,
     isHeic: isHeicFile(file.type, file.name),
     addedAt,

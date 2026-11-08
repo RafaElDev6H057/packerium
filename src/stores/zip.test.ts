@@ -7,6 +7,7 @@ import { buildCfdiXml, FICTIONAL_UUID_SUFFIX } from '@/test/fixtures/cfdi'
 
 import { useCfdiStore } from './cfdi'
 import { useEmailStore } from './email'
+import { usePairingStore } from './pairing'
 import { useSessionStore } from './session'
 import { useWorkspaceStore } from './workspace'
 import { useZipStore } from './zip'
@@ -193,6 +194,69 @@ describe('useZipStore', () => {
     expect(zip.status).toBe('error')
     expect(zip.error).toContain('«roto.pdf»')
     expect(zip.zipFile).toBeNull()
+  })
+
+  it('usa nombres automáticos y queda stale al cambiar el emparejamiento o la OC', async () => {
+    const session = useSessionStore()
+    const workspace = useWorkspaceStore()
+    const pairing = usePairingStore()
+    const zip = useZipStore()
+    session.selectClient('ossa')
+
+    const oc = workspace.addFiles([makeFile('OC-123.pdf')]).added[0]!
+    const rem = workspace.addFiles([makeFile('remision.pdf')]).added[0]!
+    workspace.assignFile(oc.id, 'oc')
+    workspace.assignFile(rem.id, 'remision')
+
+    await zip.generate()
+    expect(zip.status).toBe('ready')
+    expect(
+      zip.plan.entries.find((entry) => entry.fileId === rem.id)?.name,
+    ).toBe('remision.pdf')
+
+    pairing.setPairing(rem.id, oc.id)
+    expect(zip.status).toBe('stale')
+    expect(
+      zip.plan.entries.find((entry) => entry.fileId === rem.id)?.name,
+    ).toBe('Remision OC-123.pdf')
+
+    await zip.generate()
+    expect(zip.status).toBe('ready')
+    expect(await zipEntryNames(zip.zipFile!)).toContain('Remision OC-123.pdf')
+
+    workspace.renameFile(oc.id, 'OC-999')
+    expect(zip.status).toBe('stale')
+
+    await zip.generate()
+    expect(await zipEntryNames(zip.zipFile!)).toContain('Remision OC-999.pdf')
+  })
+
+  it('incluye solo el PDF de una remisión convertida y emparejada', async () => {
+    const session = useSessionStore()
+    const workspace = useWorkspaceStore()
+    const pairing = usePairingStore()
+    const zip = useZipStore()
+    session.selectClient('ossa')
+
+    const oc = workspace.addFiles([makeFile('OC-123.pdf')]).added[0]!
+    const image = workspace.addFiles([
+      makeFile('remision.jpg', 'imagen', { type: 'image/jpeg' }),
+    ]).added[0]!
+    workspace.assignFile(oc.id, 'oc')
+    workspace.assignFile(image.id, 'remision')
+    pairing.setPairing(image.id, oc.id)
+
+    await workspace.convertImageToPdf(
+      image.id,
+      async () =>
+        new Blob([new Uint8Array([1, 2, 3])], { type: 'application/pdf' }),
+    )
+
+    await zip.generate()
+
+    const names = await zipEntryNames(zip.zipFile!)
+    expect(names).toContain('Remision OC-123.pdf')
+    expect(names.some((name) => name.endsWith('.jpg'))).toBe(false)
   })
 
   it('libera el ZIP al cambiar de cliente', async () => {

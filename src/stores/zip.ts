@@ -7,6 +7,7 @@ import { buildZip, ZipBuildError, type ZipEntryInput } from '@/services/zip'
 import { buildZipPlan, zipPlanSignature } from '@/services/zipPlan'
 import { useCfdiStore } from '@/stores/cfdi'
 import { useEmailStore } from '@/stores/email'
+import { usePairingStore } from '@/stores/pairing'
 import { useSessionStore } from '@/stores/session'
 import { useWorkspaceStore } from '@/stores/workspace'
 import type { ZipProgress } from '@/services/zip'
@@ -28,6 +29,7 @@ export const useZipStore = defineStore('zip', () => {
   const workspace = useWorkspaceStore()
   const cfdi = useCfdiStore()
   const email = useEmailStore()
+  const pairing = usePairingStore()
 
   const baseStatus = ref<BaseZipStatus>('idle')
   const zipFile = ref<File | null>(null)
@@ -46,7 +48,7 @@ export const useZipStore = defineStore('zip', () => {
     return buildZipPlan({
       files: workspace.files.map((file) => ({
         id: file.id,
-        name: finalNameOf(file),
+        name: pairing.plan.files[file.id]?.finalName ?? finalNameOf(file),
         size: file.size,
         slotKey: file.slotKey,
         included: file.includedInZip,
@@ -63,6 +65,7 @@ export const useZipStore = defineStore('zip', () => {
       cc: email.cc,
       subject: email.subject,
       subjectUnresolved: email.subjectUnresolved,
+      pairingWarnings: pairing.plan.warnings,
     })
   })
 

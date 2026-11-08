@@ -52,6 +52,9 @@ export const useWorkspaceStore = defineStore('workspace', () => {
   /** Secuencia para recordar el orden de asignación durante la sesión. */
   let assignmentSequence = 0
 
+  /** Secuencia para recordar el orden de emparejamiento (Hito 9). */
+  let pairingSequence = 0
+
   const hasFiles = computed(() => files.value.length > 0)
   const isConversionBusy = computed(() => convertingFileId.value !== null)
   const totalBytes = computed(() => totalFileSize(files.value))
@@ -106,27 +109,175 @@ export const useWorkspaceStore = defineStore('workspace', () => {
       return
     }
     revokeObjectUrl(file.objectUrl)
-    files.value = files.value.filter((candidate) => candidate.id !== id)
+    files.value = files.value
+      .filter((candidate) => candidate.id !== id)
+      .map((candidate) =>
+        candidate.pairedWithFileId === id
+          ? {
+              ...candidate,
+              pairedWithFileId: null,
+              pairingOrder: null,
+              nameOrigin:
+                candidate.nameOrigin === 'auto'
+                  ? ('original' as const)
+                  : candidate.nameOrigin,
+            }
+          : candidate,
+      )
     clearConversionError(id)
   }
 
-  /** Asigna un archivo a un documento. `null` lo deja «sin asignar». */
+  /** Nombre que deja de seguir al archivo emparejado al romperse la pareja. */
+  function detachedNameOrigin(file: WorkFile): WorkFile['nameOrigin'] {
+    return file.nameOrigin === 'auto' ? 'original' : file.nameOrigin
+  }
+
+  /**
+   * Asigna un archivo a un documento. `null` lo deja «sin asignar».
+   *
+   * Si el archivo cambia de documento, se rompen los emparejamientos que lo
+   * involucran: el propio y los de las remisiones que apuntaban a esta OC. En
+   * los nombres automáticos se vuelve a la base original; el nombre manual se
+   * conserva intacto.
+   */
   function assignFile(id: string, slotKey: string | null): void {
-    files.value = files.value.map((file) => {
-      if (file.id !== id) {
-        return file
-      }
-      if (slotKey === null) {
-        return { ...file, slotKey: null, assignmentOrder: null }
-      }
+    const target = files.value.find((candidate) => candidate.id === id)
+    if (!target) {
+      return
+    }
+
+    const slotChanged = target.slotKey !== slotKey
+    if (slotChanged && slotKey !== null) {
       assignmentSequence += 1
-      return { ...file, slotKey, assignmentOrder: assignmentSequence }
+    }
+
+    files.value = files.value.map((file) => {
+      if (file.id === id) {
+        if (!slotChanged) {
+          return file
+        }
+        return {
+          ...file,
+          slotKey,
+          assignmentOrder: slotKey === null ? null : assignmentSequence,
+          pairedWithFileId: null,
+          pairingOrder: null,
+          nameOrigin: detachedNameOrigin(file),
+        }
+      }
+
+      if (slotChanged && file.pairedWithFileId === id) {
+        return {
+          ...file,
+          pairedWithFileId: null,
+          pairingOrder: null,
+          nameOrigin: detachedNameOrigin(file),
+        }
+      }
+
+      return file
     })
   }
 
   /** Quita la asignación sin borrar el archivo. */
   function unassignFile(id: string): void {
     assignFile(id, null)
+  }
+
+  /**
+   * Empareja un archivo origen (por ejemplo, una remisión) con uno destino
+   * (por ejemplo, una OC). `targetId: null` desempareja.
+   *
+   * `targetSlotKey` es la `key` del documento con el que se permite emparejar
+   * (`pairsWith`); se valida que el destino esté asignado a ese documento.
+   */
+  function setPairing(
+    sourceId: string,
+    targetId: string | null,
+    targetSlotKey: string,
+  ): { ok: boolean; error: string | null } {
+    if (targetId === null) {
+      unpairFile(sourceId)
+      return { ok: true, error: null }
+    }
+
+    const source = files.value.find((file) => file.id === sourceId)
+    if (!source) {
+      return { ok: false, error: 'El archivo ya no está en el área de trabajo.' }
+    }
+    if (source.slotKey === null) {
+      return {
+        ok: false,
+        error: 'Asigna primero este archivo al documento que corresponda.',
+      }
+    }
+
+    const target = files.value.find((file) => file.id === targetId)
+    if (!target || target.id === sourceId) {
+      return {
+        ok: false,
+        error: 'El archivo con el que quieres emparejar no está disponible.',
+      }
+    }
+    if (target.slotKey !== targetSlotKey) {
+      return {
+        ok: false,
+        error: 'Solo puedes emparejar con archivos asignados al documento destino.',
+      }
+    }
+
+    pairingSequence += 1
+    files.value = files.value.map((file) =>
+      file.id === sourceId
+        ? {
+            ...file,
+            pairedWithFileId: targetId,
+            pairingOrder: pairingSequence,
+            nameOrigin: 'auto',
+          }
+        : file,
+    )
+    return { ok: true, error: null }
+  }
+
+  /**
+   * Desempareja un archivo. Si el nombre era automático, vuelve a la base
+   * original; la base guardada nunca se modificó mientras fue automático.
+   */
+  function unpairFile(id: string): void {
+    files.value = files.value.map((file) =>
+      file.id === id
+        ? {
+            ...file,
+            pairedWithFileId: null,
+            pairingOrder: null,
+            nameOrigin: detachedNameOrigin(file),
+          }
+        : file,
+    )
+  }
+
+  /**
+   * Vuelve a hacer que el nombre siga al archivo emparejado. Devuelve `false`
+   * si el archivo ya no tiene una pareja válida.
+   */
+  function useAutomaticName(id: string): boolean {
+    const file = files.value.find((candidate) => candidate.id === id)
+    if (!file || file.pairedWithFileId === null) {
+      return false
+    }
+
+    const target = files.value.find(
+      (candidate) => candidate.id === file.pairedWithFileId,
+    )
+    if (!target || target.slotKey === null) {
+      return false
+    }
+
+    files.value = files.value.map((candidate) =>
+      candidate.id === id ? { ...candidate, nameOrigin: 'auto' } : candidate,
+    )
+    return true
   }
 
   /**
@@ -189,18 +340,29 @@ export const useWorkspaceStore = defineStore('workspace', () => {
   /**
    * Aplica el siguiente sufijo libre `(2)`, `(3)`… al archivo indicado.
    * Solo cambia la base; el usuario decide cuándo usarlo.
+   *
+   * `context` permite usar el nombre final visible (por ejemplo, el automático
+   * de una remisión emparejada) y los nombres finales de los demás archivos.
    */
-  function addSuffixToName(id: string): void {
+  function addSuffixToName(
+    id: string,
+    context: {
+      baseName?: string
+      takenFinalNames?: readonly string[]
+    } = {},
+  ): void {
     const file = files.value.find((candidate) => candidate.id === id)
     if (!file) {
       return
     }
 
-    const taken = files.value
-      .filter((candidate) => candidate.id !== id)
-      .map((candidate) => finalNameOf(candidate))
+    const taken =
+      context.takenFinalNames ??
+      files.value
+        .filter((candidate) => candidate.id !== id)
+        .map((candidate) => finalNameOf(candidate))
     const baseName = nextAvailableBaseName(
-      file.baseName,
+      context.baseName ?? file.baseName,
       file.nameExtension,
       taken,
     )
@@ -406,6 +568,7 @@ export const useWorkspaceStore = defineStore('workspace', () => {
     }
     files.value = []
     conversionErrors.value = {}
+    pairingSequence = 0
   }
 
   return {
@@ -426,6 +589,9 @@ export const useWorkspaceStore = defineStore('workspace', () => {
     removeFile,
     assignFile,
     unassignFile,
+    setPairing,
+    unpairFile,
+    useAutomaticName,
     setFileIncluded,
     renameFile,
     restoreOriginalName,

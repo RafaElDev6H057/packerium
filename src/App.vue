@@ -2,6 +2,7 @@
 import CfdiInfoPanel from '@/components/CfdiInfoPanel.vue'
 import ClientSelect from '@/components/ClientSelect.vue'
 import EmailForm from '@/components/EmailForm.vue'
+import PairingPanel from '@/components/PairingPanel.vue'
 import SlotChecklist from '@/components/SlotChecklist.vue'
 import WorkspacePanel from '@/components/WorkspacePanel.vue'
 import ZipActions from '@/components/ZipActions.vue'
@@ -21,7 +22,7 @@ const session = useSessionStore()
     <header class="app__header">
       <p class="app__eyebrow">Empaquetador</p>
       <h1 class="app__title">Entregas listas para enviar</h1>
-      <p class="app__subtitle">Hito 8 · ZIP y descarga</p>
+      <p class="app__subtitle">Hito 9 · Emparejamiento de documentos</p>
     </header>
 
     <main class="app__main">
@@ -47,6 +48,7 @@ const session = useSessionStore()
 
         <template v-if="session.currentClient">
           <WorkspacePanel />
+          <PairingPanel />
           <CfdiInfoPanel />
           <SlotChecklist />
           <EmailForm />

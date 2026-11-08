@@ -4,16 +4,18 @@ import { computed, ref, watch } from 'vue'
 import FileCard from '@/components/FileCard.vue'
 import FilePicker from '@/components/FilePicker.vue'
 import ImagePreview from '@/components/ImagePreview.vue'
-import { finalNameOf } from '@/services/naming'
 import { formatFileSize } from '@/services/workspace'
 import { useClientsStore } from '@/stores/clients'
+import { usePairingStore } from '@/stores/pairing'
 import { useSessionStore } from '@/stores/session'
 import { useWorkspaceStore } from '@/stores/workspace'
+import type { PairingCardContext } from '@/types/pairing'
 import type { WorkFile } from '@/types/workspace'
 
 const clientsStore = useClientsStore()
 const session = useSessionStore()
 const workspace = useWorkspaceStore()
+const pairing = usePairingStore()
 
 const documents = computed(() => session.currentClient?.documents ?? [])
 const documentKeys = computed(
@@ -50,6 +52,33 @@ const collisionFileIds = computed(() => workspace.collidingFileIds)
 
 const duplicates = ref<string[]>([])
 const previewFile = ref<WorkFile | null>(null)
+const pairingError = ref('')
+
+/** Contexto de emparejamiento por archivo origen (solo perfiles que lo usan). */
+const pairingContexts = computed<Record<string, PairingCardContext>>(() => {
+  const result: Record<string, PairingCardContext> = {}
+
+  for (const file of workspace.files) {
+    const section = pairing.sectionForSource(file)
+    if (!section) {
+      continue
+    }
+
+    const filePlan = pairing.plan.files[file.id]
+    result[file.id] = {
+      targetLabel: section.target.label,
+      options: pairing.optionsFor(file),
+      pairedWithFileId: file.pairedWithFileId,
+      isAuto: file.nameOrigin === 'auto' && file.pairedWithFileId !== null,
+      autoBaseName: filePlan?.autoBaseName ?? null,
+      autoSuffix: filePlan?.autoSuffix ?? false,
+      truncated: filePlan?.truncated ?? false,
+      invalidPairing: filePlan?.invalidPairing ?? false,
+    }
+  }
+
+  return result
+})
 
 // Al cambiar de cliente se reinicia el área de trabajo: limpia avisos locales
 // y cierra la vista ampliada para no mostrar archivos que ya no existen.
@@ -58,8 +87,13 @@ watch(
   () => {
     duplicates.value = []
     previewFile.value = null
+    pairingError.value = ''
   },
 )
+
+function displayName(file: WorkFile): string {
+  return pairing.displayName(file)
+}
 
 const fileCountLabel = computed(() => {
   const count = workspace.files.length
@@ -88,7 +122,7 @@ function handleRestoreName(id: string): void {
 }
 
 function handleAddSuffix(id: string): void {
-  workspace.addSuffixToName(id)
+  pairing.addSuffixToName(id)
 }
 
 async function handleConvert(id: string): Promise<void> {
@@ -103,6 +137,20 @@ function handleToggleIncluded(id: string, included: boolean): void {
   workspace.setFileIncluded(id, included)
 }
 
+function handlePair(sourceId: string, targetId: string | null): void {
+  const result = pairing.setPairing(sourceId, targetId)
+  pairingError.value = result.ok ? '' : (result.error ?? '')
+}
+
+function handleUseAutoName(id: string): void {
+  if (!pairing.useAutomaticName(id)) {
+    pairingError.value =
+      'No se pudo usar el nombre automático: la pareja ya no está disponible.'
+  } else {
+    pairingError.value = ''
+  }
+}
+
 function handleRemove(id: string): void {
   const file = workspace.files.find((candidate) => candidate.id === id)
   if (!file) {
@@ -110,7 +158,7 @@ function handleRemove(id: string): void {
   }
 
   const confirmed = window.confirm(
-    `¿Quitar "${finalNameOf(file)}" del área de trabajo?`,
+    `¿Quitar "${displayName(file)}" del área de trabajo?`,
   )
   if (!confirmed) {
     return
@@ -160,6 +208,10 @@ function dismissDuplicates(): void {
       </p>
     </div>
 
+    <p v-if="pairingError" class="workspace-warning" role="alert">
+      {{ pairingError }}
+    </p>
+
     <div
       v-if="duplicates.length"
       class="workspace-warning workspace-warning--dismissable"
@@ -195,6 +247,8 @@ function dismissDuplicates(): void {
           :conversion-busy="workspace.isConversionBusy"
           :conversion-error="workspace.conversionErrors[file.id] ?? ''"
           :included="file.includedInZip"
+          :display-name="displayName(file)"
+          :pairing-context="pairingContexts[file.id] ?? null"
           @assign="handleAssign"
           @remove="handleRemove"
           @preview="previewFile = $event"
@@ -204,6 +258,8 @@ function dismissDuplicates(): void {
           @convert="handleConvert"
           @undo-conversion="handleUndoConversion"
           @toggle-included="handleToggleIncluded"
+          @pair="handlePair"
+          @use-auto-name="handleUseAutoName"
         />
       </div>
 
@@ -223,6 +279,8 @@ function dismissDuplicates(): void {
             :conversion-busy="workspace.isConversionBusy"
             :conversion-error="workspace.conversionErrors[file.id] ?? ''"
             :included="file.includedInZip"
+            :display-name="displayName(file)"
+            :pairing-context="pairingContexts[file.id] ?? null"
             @assign="handleAssign"
             @remove="handleRemove"
             @preview="previewFile = $event"
@@ -232,6 +290,8 @@ function dismissDuplicates(): void {
             @convert="handleConvert"
             @undo-conversion="handleUndoConversion"
             @toggle-included="handleToggleIncluded"
+            @pair="handlePair"
+            @use-auto-name="handleUseAutoName"
           />
         </div>
       </template>
@@ -244,6 +304,7 @@ function dismissDuplicates(): void {
     <ImagePreview
       v-if="previewFile"
       :file="previewFile"
+      :display-name="displayName(previewFile)"
       @close="previewFile = null"
     />
   </section>

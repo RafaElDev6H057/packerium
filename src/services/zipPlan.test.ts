@@ -144,6 +144,26 @@ describe('buildZipPlan', () => {
     ).toBe(true)
   })
 
+  it('agrega los avisos de emparejamiento sin bloquear', () => {
+    const plan = buildZipPlan(
+      input({
+        files: [file()],
+        pairingWarnings: [
+          'Hay 1 en «Remisiones» sin emparejar.',
+          'Hay 1 en «Órdenes de compra» sin pareja.',
+        ],
+      }),
+    )
+
+    expect(plan.blockers).toEqual([])
+    expect(plan.warnings).toContain(
+      'Hay 1 en «Remisiones» sin emparejar.',
+    )
+    expect(plan.warnings).toContain(
+      'Hay 1 en «Órdenes de compra» sin pareja.',
+    )
+  })
+
   it('advierte un slot simple con más de un archivo incluido', () => {
     const plan = buildZipPlan(
       input({
