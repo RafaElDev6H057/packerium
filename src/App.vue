@@ -1,24 +1,113 @@
 <script setup lang="ts">
+import { computed } from 'vue'
+
+import AppMenu from '@/components/AppMenu.vue'
+import BottomSheet from '@/components/BottomSheet.vue'
 import CfdiInfoPanel from '@/components/CfdiInfoPanel.vue'
 import ClientSelect from '@/components/ClientSelect.vue'
 import EmailForm from '@/components/EmailForm.vue'
 import GlobalErrorNotice from '@/components/GlobalErrorNotice.vue'
 import PairingPanel from '@/components/PairingPanel.vue'
+import ProgressStrip from '@/components/ProgressStrip.vue'
 import PwaUpdateNotice from '@/components/PwaUpdateNotice.vue'
 import SatHelper from '@/components/SatHelper.vue'
 import SlotChecklist from '@/components/SlotChecklist.vue'
+import ToolChips from '@/components/ToolChips.vue'
 import WorkspacePanel from '@/components/WorkspacePanel.vue'
 import ZipActions from '@/components/ZipActions.vue'
 import ZipSummary from '@/components/ZipSummary.vue'
+import { providePwaUpdate } from '@/composables/usePwaUpdateContext'
+import { usePanelHistoryGuard } from '@/composables/usePanelHistoryGuard'
 import { useWorkGuard } from '@/composables/useWorkGuard'
+import {
+  buildCriticalNotice,
+  buildProgressSummary,
+  buildToolChips,
+  type ToolChipId,
+} from '@/services/uiSummary'
+import { useCfdiStore } from '@/stores/cfdi'
 import { useClientsStore } from '@/stores/clients'
+import { useEmailStore } from '@/stores/email'
+import { usePairingStore } from '@/stores/pairing'
 import { useSessionStore } from '@/stores/session'
+import { useUiStore, type PanelId } from '@/stores/ui'
+import { useWorkspaceStore } from '@/stores/workspace'
+import { useZipStore } from '@/stores/zip'
 
 const clientsStore = useClientsStore()
 const session = useSessionStore()
+const workspace = useWorkspaceStore()
+const cfdi = useCfdiStore()
+const email = useEmailStore()
+const pairing = usePairingStore()
+const zip = useZipStore()
+const ui = useUiStore()
 
 // Avisa antes de recargar o cerrar si hay archivos cargados.
 useWorkGuard()
+// El botón Atrás de Android cierra el panel abierto.
+usePanelHistoryGuard()
+// Una sola instancia de la lógica PWA para el aviso y el menú.
+const pwa = providePwaUpdate()
+
+const progressSummary = computed(() =>
+  buildProgressSummary(session.progress, workspace.totalBytes),
+)
+
+const chips = computed(() =>
+  buildToolChips({
+    hasSatHelper: session.currentClient?.showSatHelper === true,
+    usesPairing: pairing.enabled,
+    cfdiMissing: session.currentClient !== null && cfdi.data === null,
+    zipBlockers: zip.plan.blockers.length,
+    zipWarnings: zip.plan.warnings.length,
+    toCount: email.to.length,
+    ccCount: email.cc.length,
+    readyDocuments: session.progress?.ready ?? 0,
+    totalDocuments: session.progress?.total ?? 0,
+  }),
+)
+
+const criticalNotice = computed(() =>
+  buildCriticalNotice(zip.plan.blockers),
+)
+
+const configurationWarningCount = computed(() => clientsStore.warnings.length)
+
+const activeToolChip = computed<string | null>(() => {
+  if (ui.activePanel === 'xmlSat') {
+    return 'xml-sat'
+  }
+  if (ui.activePanel === null || ui.activePanel === 'menu') {
+    return null
+  }
+  return ui.activePanel
+})
+
+const usesSatHelper = computed(
+  () => session.currentClient?.showSatHelper === true,
+)
+
+const panelForChip: Record<ToolChipId, PanelId> = {
+  email: 'email',
+  xml: 'xml',
+  'xml-sat': 'xmlSat',
+  zip: 'zip',
+  documents: 'documents',
+  pairing: 'pairing',
+}
+
+function openChip(id: ToolChipId): void {
+  ui.openPanel(panelForChip[id])
+}
+
+function openDocuments(): void {
+  ui.openPanel('documents')
+}
+
+function openZipPanel(): void {
+  ui.openPanel('zip')
+}
 </script>
 
 <template>
@@ -27,9 +116,27 @@ useWorkGuard()
     :class="{ 'app--with-action-bar': session.currentClient }"
   >
     <header class="app__header">
-      <p class="app__eyebrow">Empaquetador</p>
-      <h1 class="app__title">Entregas listas para enviar</h1>
-      <p class="app__subtitle">Hito 11 · PWA, robustez móvil y documentación</p>
+      <p class="app__brand">Empaquetador</p>
+
+      <ClientSelect v-if="clientsStore.isValid" />
+
+      <button
+        type="button"
+        class="menu-button"
+        aria-haspopup="dialog"
+        :aria-expanded="ui.activePanel === 'menu'"
+        @click="ui.togglePanel('menu')"
+      >
+        <span class="menu-button__icon" aria-hidden="true">☰</span>
+        <span>Menú</span>
+        <span
+          v-if="configurationWarningCount"
+          class="menu-button__badge"
+          :aria-label="`${configurationWarningCount} avisos de configuración`"
+        >
+          {{ configurationWarningCount }}
+        </span>
+      </button>
     </header>
 
     <div class="app-notices" aria-label="Avisos de la aplicación">
@@ -56,17 +163,35 @@ useWorkGuard()
       </section>
 
       <template v-else>
-        <ClientSelect />
-
         <template v-if="session.currentClient">
+          <ProgressStrip
+            :label="progressSummary.label"
+            :missing-label="progressSummary.missingLabel"
+            @open="openDocuments"
+          />
+
           <WorkspacePanel />
-          <PairingPanel />
-          <CfdiInfoPanel />
-          <SatHelper />
-          <SlotChecklist />
-          <EmailForm />
-          <ZipSummary />
-          <ZipActions />
+
+          <ToolChips
+            :chips="chips"
+            :active-panel="activeToolChip"
+            @open="openChip"
+          />
+
+          <div
+            v-if="criticalNotice"
+            class="critical-notice"
+            role="alert"
+          >
+            <p class="critical-notice__text">{{ criticalNotice.text }}</p>
+            <button
+              type="button"
+              class="button button--ghost critical-notice__action"
+              @click="openZipPanel"
+            >
+              Revisar
+            </button>
+          </div>
         </template>
 
         <section v-else class="card card--muted" aria-labelledby="no-client-title">
@@ -76,24 +201,74 @@ useWorkGuard()
             archivos y asignarlos.
           </p>
         </section>
-
-        <section
-          v-if="clientsStore.warnings.length"
-          class="card card--warning"
-          aria-labelledby="warnings-title"
-        >
-          <h2 id="warnings-title" class="card__title">Avisos de configuración</h2>
-          <ul class="issue-list">
-            <li v-for="warning in clientsStore.warnings" :key="warning">
-              {{ warning }}
-            </li>
-          </ul>
-        </section>
       </template>
     </main>
 
-    <footer class="app__footer">
-      <p>Todo se procesa en tu teléfono. Nada se sube a un servidor.</p>
-    </footer>
+    <ZipActions v-if="session.currentClient" />
+
+    <BottomSheet
+      :open="ui.activePanel === 'menu'"
+      title="Menú"
+      @close="ui.closePanel()"
+    >
+      <AppMenu :check-for-update="pwa.checkForUpdate" />
+    </BottomSheet>
+
+    <template v-if="session.currentClient">
+      <BottomSheet
+        :open="ui.activePanel === 'documents'"
+        title="Documentos"
+        @close="ui.closePanel()"
+      >
+        <SlotChecklist />
+      </BottomSheet>
+
+      <BottomSheet
+        :open="ui.activePanel === 'email'"
+        title="Correo"
+        @close="ui.closePanel()"
+      >
+        <EmailForm />
+      </BottomSheet>
+
+      <BottomSheet
+        v-if="!usesSatHelper"
+        :open="ui.activePanel === 'xml'"
+        title="Datos del XML"
+        @close="ui.closePanel()"
+      >
+        <CfdiInfoPanel />
+        <p v-if="!cfdi.hasSourceFile" class="card__text">
+          Asigna el XML de la factura en su documento para ver aquí el sufijo
+          del UUID y los RFC.
+        </p>
+      </BottomSheet>
+
+      <BottomSheet
+        v-else
+        :open="ui.activePanel === 'xmlSat'"
+        title="XML y SAT"
+        @close="ui.closePanel()"
+      >
+        <CfdiInfoPanel />
+        <SatHelper :show-fields="false" />
+      </BottomSheet>
+
+      <BottomSheet
+        :open="ui.activePanel === 'zip'"
+        title="Resumen del ZIP"
+        @close="ui.closePanel()"
+      >
+        <ZipSummary />
+      </BottomSheet>
+
+      <BottomSheet
+        :open="ui.activePanel === 'pairing'"
+        title="Emparejar"
+        @close="ui.closePanel()"
+      >
+        <PairingPanel />
+      </BottomSheet>
+    </template>
   </div>
 </template>

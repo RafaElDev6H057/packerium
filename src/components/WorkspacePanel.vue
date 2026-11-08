@@ -4,7 +4,6 @@ import { computed, ref, watch } from 'vue'
 import FileCard from '@/components/FileCard.vue'
 import FilePicker from '@/components/FilePicker.vue'
 import ImagePreview from '@/components/ImagePreview.vue'
-import { formatFileSize } from '@/services/workspace'
 import { useClientsStore } from '@/stores/clients'
 import { usePairingStore } from '@/stores/pairing'
 import { useSessionStore } from '@/stores/session'
@@ -37,18 +36,6 @@ const pendingFiles = computed(() =>
 const renameSuggestions = computed(
   () => clientsStore.config?.renameSuggestions ?? [],
 )
-
-const collisionSummary = computed(() =>
-  workspace.nameCollisions
-    .map((group) => {
-      const count = group.fileIds.length
-      const label = group.names[0] ?? group.key
-      return `«${label}» (${count} ${count === 1 ? 'archivo' : 'archivos'})`
-    })
-    .join(', '),
-)
-
-const collisionFileIds = computed(() => workspace.collidingFileIds)
 
 const duplicates = ref<string[]>([])
 const previewFile = ref<WorkFile | null>(null)
@@ -112,13 +99,6 @@ watch(
 function displayName(file: WorkFile): string {
   return pairing.displayName(file)
 }
-
-const fileCountLabel = computed(() => {
-  const count = workspace.files.length
-  return `${count} ${count === 1 ? 'archivo' : 'archivos'}`
-})
-
-const totalSizeLabel = computed(() => formatFileSize(workspace.totalBytes))
 
 const duplicateNames = computed(() => duplicates.value.join(', '))
 
@@ -196,35 +176,8 @@ function dismissDuplicates(): void {
 <template>
   <section class="card" aria-labelledby="workspace-title">
     <h2 id="workspace-title" class="card__title">Archivos de la entrega</h2>
-    <p class="card__text">
-      Agrega los archivos y asígnalos al documento que corresponda. La app no
-      adivina qué es cada archivo: tú lo eliges. Si una imagen es una remisión
-      sellada, puedes convertirla a PDF desde su tarjeta.
-    </p>
 
     <FilePicker @files="handleFiles" />
-
-    <p class="workspace-summary" aria-live="polite">
-      <strong>{{ fileCountLabel }}</strong> · {{ totalSizeLabel }}
-    </p>
-
-    <p v-if="workspace.overAttachmentLimit" class="workspace-warning" role="status">
-      El total ({{ totalSizeLabel }}) supera los 25 MB habituales de un adjunto
-      de Gmail. Puedes continuar, pero tal vez tengas que quitar archivos antes
-      de enviarlo.
-    </p>
-
-    <div
-      v-if="workspace.nameCollisions.length"
-      class="workspace-warning"
-      role="status"
-    >
-      <p>
-        <strong>Hay nombres finales repetidos:</strong> {{ collisionSummary }}.
-        El ZIP no se puede generar mientras haya nombres repetidos. Ajusta los
-        nombres o usa «Agregar sufijo (2)» en cada tarjeta.
-      </p>
-    </div>
 
     <p v-if="pairingError" class="workspace-warning" role="alert">
       {{ pairingError }}
@@ -260,7 +213,7 @@ function dismissDuplicates(): void {
           :file="file"
           :documents="documents"
           :rename-suggestions="renameSuggestions"
-          :has-name-collision="collisionFileIds.has(file.id)"
+          :has-name-collision="workspace.collidingFileIds.has(file.id)"
           :is-converting="workspace.convertingFileId === file.id"
           :conversion-busy="workspace.isConversionBusy"
           :conversion-error="workspace.conversionErrors[file.id] ?? ''"
@@ -292,7 +245,7 @@ function dismissDuplicates(): void {
             :file="file"
             :documents="documents"
             :rename-suggestions="renameSuggestions"
-            :has-name-collision="collisionFileIds.has(file.id)"
+            :has-name-collision="workspace.collidingFileIds.has(file.id)"
             :is-converting="workspace.convertingFileId === file.id"
             :conversion-busy="workspace.isConversionBusy"
             :conversion-error="workspace.conversionErrors[file.id] ?? ''"
