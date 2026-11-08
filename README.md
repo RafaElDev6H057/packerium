@@ -2,53 +2,39 @@
 
 PWA mobile-first para preparar el paquete de documentos de una entrega
 (factura, XML, remisiones, órdenes de compra…), comprimirlo en un ZIP y
-enviarlo por Gmail. **Todo se procesa en el navegador**: no hay backend ni se
-suben documentos a ningún servidor.
+enviarlo por Gmail. **Todo se procesa en el navegador**: no hay backend, no hay
+base de datos y ningún documento sale del teléfono.
+
+La app está pensada para usarse casi siempre desde un **Samsung Galaxy A33**
+(Android + Chrome) con Gmail, aunque funciona en cualquier navegador moderno.
 
 ## Estado
 
-- [x] **Hito 1 — Scaffolding**: Vite + Vue 3 + TypeScript + Pinia + PWA,
-      estructura de carpetas, `clients.json` con los 4 clientes, tipos y
-      validación con mensajes en pantalla.
-- [x] **Hito 2 — Selección de cliente y checklist**: desplegable de cliente,
-      checklist manual por documento (con contador para los slots múltiples),
-      avance y datos del correo en solo lectura. Sin persistencia.
-- [x] **Hito 3 — Carga de archivos y asignación a slots**: selector de archivos
-      y cámara, tarjetas con miniatura/vista previa, asignación manual al
-      documento del checklist, avisos de duplicados, HEIC y tamaño total. Sin
-      persistencia.
-- [x] **Hito 4 — Renombrado mixto**: campo libre con la extensión fija,
-      sugerencias del JSON, restauración del nombre original y avisos de
-      colisiones con sufijo manual `(2)`, `(3)`… Sin persistencia.
-- [x] **Hito 5 — Lectura de XML (CFDI)**: al asignar el XML a su documento se
-      extraen UUID, sufijo, RFC emisor y receptor; se muestran con botones de
-      copiar y se usan en la vista previa del asunto y del nombre del ZIP. Sin
-      persistencia.
-- [x] **Hito 6 — Conversión imagen → PDF**: cada tarjeta JPEG/PNG se puede
-      convertir a PDF, con reducción de tamaño, reemplazo del original y opción
-      de deshacer. Sin persistencia.
-- [x] **Hito 7 — Correo editable**: Para y CC como chips, asunto automático o
-      manual que no se sobrescribe, botones de copiar y `mailto:` de respaldo
-      sin adjunto. Sin persistencia.
-- [x] **Hito 8 — Generación y descarga de ZIP**: resumen previo, inclusión por
-      archivo, generación con `fflate` y descarga. El envío se completa abriendo
-      Gmail con el correo listo y adjuntando el ZIP descargado. Sin persistencia.
-      *(Hito 8.1 retiró el botón Compartir: Chrome en Android no comparte archivos
-      ZIP con la Web Share API.)*
-- [x] **Hito 9 — Emparejamiento OC ↔ remisión**: genérico y dirigido por el
-      JSON; cada remisión se empareja con su orden de compra, se renombra sola
-      como `Remision {nombre de la OC}` y el ZIP usa ese nombre. Conteos
-      distintos y remisiones sin pareja solo advierten. Sin persistencia.
-- [x] **Hito 10 — Ayuda SAT para JRC**: visible solo en perfiles con
-      `showSatHelper`; abre el portal del SAT en otra pestaña, muestra folio
-      fiscal y RFC copiables del XML y guía para subir el PDF de la consulta.
-      Sin automatizar el captcha ni prellenar el portal. Sin persistencia.
-- [ ] Hito 11 — Pulido PWA, pruebas en dispositivo y despliegue
+Los hitos 1 a 11 están completos. El detalle verificado, las decisiones
+técnicas y los pendientes viven en [`docs/PROGRESS.md`](docs/PROGRESS.md), que
+es la fuente de verdad del proyecto.
+
+- Hitos 1–8: estructura, clientes, checklist, archivos, renombrado, CFDI,
+  conversión a PDF, correo editable y ZIP.
+- Hito 9: emparejamiento OC ↔ remisión.
+- Hito 10: ayuda para la consulta del SAT.
+- Hito 11: actualización de PWA con aviso, protección contra pérdida de
+  trabajo, robustez móvil, accesibilidad y documentación.
+
+## Privacidad
+
+- Los archivos se leen con las APIs del navegador y se procesan en memoria.
+- No se suben a ningún servidor, no se usa `localStorage` como fuente de verdad
+  y no se envía telemetría.
+- Las pruebas usan fixtures ficticios. No agregues facturas, XML ni correos
+  reales al repositorio.
 
 ## Requisitos
 
-- Node.js 20.19+ (probado con Node 24).
+- Node.js **20.19+** (probado con Node 24).
 - npm 10+.
+- Para instalar la PWA: Chrome en Android y HTTPS (Vercel, Netlify, GitHub Pages
+  o cualquier hosting estático con TLS).
 
 ## Comandos
 
@@ -56,148 +42,187 @@ suben documentos a ningún servidor.
 npm install       # instalar dependencias
 npm run dev       # servidor de desarrollo (http://localhost:5173)
 npm run build     # type-check + build de producción en dist/
-npm run preview   # servir el build localmente
-npm run test      # pruebas unitarias (Vitest, modo watch)
-npm run test:run  # pruebas unitarias una sola vez
+npm run preview   # servir dist/ localmente
+npm run test      # Vitest en modo watch
+npm run test:run  # Vitest una sola vez
 npm run lint      # ESLint
 npm run icons     # regenerar los íconos PNG de public/
 ```
 
-## Estructura
+## Cómo se usa: flujo diario
 
-```
-src/
-  main.ts              # arranque de Vue + Pinia
-  App.vue              # shell: cliente, checklist y correo
-  data/clients.json    # perfiles de cliente (fuente de verdad)
-  types/
-    client.ts          # tipos de la configuración
-    checklist.ts       # estado y avance del checklist
-    workspace.ts       # archivos cargados y su asignación
-    cfdi.ts            # datos extraídos del XML
-    pairing.ts         # contexto de emparejamiento para la UI
-  services/
-    validation.ts      # validación y normalización del JSON
-    clients.ts         # carga + herencia de defaults
-    checklist.ts       # lógica pura del checklist
-    workspace.ts       # duplicados, tamaños, tipos y object URLs
-    naming.ts          # nombres finales, sanitización y sufijos
-    cfdi.ts            # parseo de CFDI (UUID y RFC)
-    templates.ts       # asunto y nombre del ZIP con variables
-    emails.ts          # validación, parseo de destinatarios y mailto
-    zipPlan.ts         # resumen previo del ZIP (puro)
-    zip.ts             # generación del ZIP con fflate
-    pairing.ts         # grupos, nombres automáticos y avisos (puro)
-    satHelper.ts       # visibilidad, URL y datos copiables del SAT (puro)
-  stores/
-    clients.ts         # configuración de clientes
-    session.ts         # cliente actual + checklist (sin persistencia)
-    workspace.ts       # archivos de la sesión (sin persistencia)
-    cfdi.ts            # datos del XML asignado (sin persistencia)
-    email.ts           # Para, CC y asunto editables (sin persistencia)
-    zip.ts             # estado del ZIP generado (sin persistencia)
-    pairing.ts         # emparejamiento entre documentos (sin persistencia)
-  composables/
-    useClipboard.ts    # copiar con respaldo para contextos no seguros
-  components/
-    ClientSelect.vue   # desplegable de cliente
-    WorkspacePanel.vue # alta de archivos y agrupación por asignación
-    FilePicker.vue     # botones «Agregar archivos» y «Tomar foto»
-    FileCard.vue       # miniatura, datos, renombrado, asignación y quitar
-    RenameField.vue    # campo de nombre, extensión fija y sugerencias
-    ImagePreview.vue   # vista ampliada de una imagen
-    CfdiInfoPanel.vue  # UUID, sufijo y RFC con botones de copiar
-    CopyButton.vue     # botón reutilizable con confirmación «Copiado»
-    SlotChecklist.vue  # avance + lista de documentos
-    SlotItem.vue       # un documento (archivos y marca manual)
-    EmailForm.vue      # Para / CC / asunto editables y mailto de respaldo
-    PairingPanel.vue   # grupos OC ↔ remisión, conteos y emparejar por orden
-    SatHelper.vue      # enlace al portal del SAT y datos copiables
-    ZipSummary.vue     # resumen previo del ZIP y colisiones
-    ZipActions.vue     # generar, descargar y abrir Gmail
-  assets/styles/       # CSS global con variables (claro/oscuro)
-public/                # íconos PWA y favicon
-scripts/               # generador de íconos (sin dependencias)
-```
+### 1. Elegir cliente
 
-## Uso (Hitos 3 a 10)
+Abre la app y elige el perfil en **Cliente**. Se cargan sus documentos, sus
+correos y su asunto. Si cambias de cliente con archivos o marcas, la app pide
+confirmación porque reinicia la entrega.
 
-1. Elige un cliente en el desplegable. Se cargan sus documentos y sus datos
-   de correo.
-2. Usa **Agregar archivos** para elegir PDF, XML o imágenes, o **Tomar foto**
-   para abrir la cámara. Puedes agregar archivos varias veces.
-3. Cada archivo aparece como tarjeta con su nombre final, tipo y tamaño.
-   En las imágenes, toca la miniatura para verla ampliada; los PDF, XML y otros
-   archivos se abren en otra pestaña.
-4. Toca **Renombrar** para editar solo la base del nombre; la extensión queda
-   fija. Puedes escribir libremente o tocar una sugerencia (`FIRMA REM`,
-   `FIRMA FAC`, `FIRMA OC`, `REMISION`) y luego **Aceptar**. **Restaurar nombre
-   original** vuelve al nombre con el que llegó el archivo.
-5. En **¿Qué documento es?** asigna el archivo al documento que corresponda.
-   Los que aún no clasificas quedan en **Sin asignar**.
-6. Si el perfil usa emparejamiento (OSSA), el panel **Emparejamiento de
-   documentos** agrupa las remisiones con su orden de compra. Elige la OC en
-   **Emparejar con** dentro de cada remisión, o usa **Emparejar por orden de
-   carga** para completar las parejas libres. La remisión toma el nombre
-   `Remision {nombre de la OC}` y lo actualiza si renombras la OC. Si los
-   conteos no coinciden, solo se muestra un aviso.
-7. Asigna el **XML de la factura** a su documento. La app muestra el **sufijo
-   del UUID** en grande, el UUID completo, el RFC emisor y el RFC receptor, cada
-   uno con su botón **Copiar**. El asunto y el nombre del ZIP se previsualizan
-   con esos datos; sin XML se muestran las plantillas literales y el ZIP indica
-   «Se calculará al cargar el XML».
-8. Si el perfil activa `showSatHelper` (JRC), aparece **Ayuda para la consulta
-   del SAT** junto a los datos del XML. Copia el folio fiscal y los RFC, abre
-   el portal del SAT en otra pestaña, resuelve el captcha y guarda el resultado
-   como PDF. Vuelve a la app y asígnalo a **Consulta de verificación de
-   comprobantes fiscales (SAT)**. La app no automatiza el portal ni el captcha.
-9. El checklist combina archivos y marcas manuales: un documento está listo si
-   tiene al menos un archivo asignado o si lo marcaste a mano. Los avisos
-   (slot simple con varios archivos, documentos faltantes, nombres repetidos,
-   total mayor a 25 MB) **nunca bloquean**. Si dos nombres finales coinciden,
-   cada tarjeta ofrece **Agregar sufijo (2)** para el siguiente número libre.
-10. En **Correo**, revisa o edita **Para**, **CC** y **Asunto**. Puedes escribir
-   varios correos separados por coma, espacio o punto y coma, pegarlos juntos o
-   quitarlos con la × de cada chip. Los inválidos se quedan en el campo para
-   corregirlos. El asunto se completa con el XML; si lo cambias a mano, ya no se
-   sobrescribe. Usa **Copiar** para llevarte los datos a Gmail o **Abrir Gmail
-   con el correo listo**.
-11. Revisa el **resumen del ZIP**: nombres finales, tamaño total y advertencias.
-    Puedes desmarcar **Incluir en el ZIP** en cualquier archivo. Si hay nombres
-    repetidos, aplica el sufijo `(2)`, `(3)`… desde el mismo resumen. Toca
-    **Generar ZIP** y luego **Descargar ZIP**.
-12. Abre Gmail con **Abrir Gmail con el correo listo** y adjunta el ZIP
-    descargado con el clip (Adjuntar archivo) desde Descargas.
-13. Si cambias de cliente con archivos o marcas, la app pide confirmación y
-    reinicia el checklist, el área de trabajo, los datos del XML, el
-    emparejamiento y el correo editado.
+### 2. Cargar archivos
 
-> Nada se guarda en el teléfono: al recargar la app se empieza de cero. Los
-> archivos no se suben a ningún servidor.
+Usa **Agregar archivos** para elegir PDF, XML o imágenes, o **Tomar foto** para
+abrir la cámara. Puedes agregar en varias tandas. Cada archivo aparece en una
+tarjeta con miniatura o ícono, nombre, tipo y tamaño.
+
+- Toca la miniatura de una imagen para verla ampliada.
+- En PDF, XML u otros, usa **Abrir**.
+- Los duplicados exactos se omiten con un aviso.
+- Si el total supera los 25 MB habituales de Gmail, solo se muestra un aviso.
+
+### 3. Asignar cada archivo a su documento
+
+En **¿Qué documento es?** elige el slot correspondiente. La app no adivina qué
+es cada archivo: la asignación es manual. Los que aún no clasificas quedan en
+**Sin asignar**; los clasificados, en **Asignados**.
+
+El checklist combina archivos y marcas manuales. Un documento está listo si
+tiene al menos un archivo asignado o si lo marcaste a mano. **El checklist solo
+advierte: nunca bloquea el ZIP.**
+
+### 4. Renombrar
+
+Toca **Renombrar** en la tarjeta:
+
+- Escribe libremente la base del nombre.
+- O toca una sugerencia (`FIRMA REM`, `FIRMA FAC`, `FIRMA OC`, `REMISION`…).
+- La extensión se conserva y no se edita.
+- **Restaurar nombre original** vuelve al nombre con el que llegó el archivo.
+
+Si dos nombres finales coinciden, la app avisa y ofrece **Agregar sufijo (2)**,
+`(3)`, etc. Las colisiones **bloquean** la generación del ZIP hasta resolverlas;
+el resto de avisos no bloquea.
+
+### 5. Convertir una imagen a PDF (opcional)
+
+En una tarjeta JPEG/PNG toca **Convertir a PDF**. La app reduce la imagen,
+respeta la orientación y genera un PDF de una página. En el ZIP va **solo el
+PDF**; la imagen original no se incluye. **Deshacer conversión** está disponible
+siempre, incluso después de generar el ZIP (en ese caso el ZIP queda
+desactualizado y hay que regenerarlo).
+
+Las fotos HEIC/HEIF se conservan, pero no se previsualizan ni se convierten; usa
+JPEG o PNG.
+
+### 6. Emparejar órdenes de compra y remisiones (OSSA)
+
+Si el perfil declara emparejamiento, cada remisión muestra **Emparejar con:
+Órdenes de compra**. Elige la OC correspondiente y la remisión se renombra sola
+como `Remision {nombre de la OC}`. Si renombras la OC, el nombre de la remisión
+se actualiza.
+
+- Puedes emparejar varias remisiones con la misma OC: se agregan `(2)`, `(3)`…
+- También puedes usar **Emparejar por orden de carga** para completar solo las
+  parejas libres.
+- Si el número de OCs y remisiones no coincide, solo se muestra un aviso.
+- Si renombras una remisión a mano, conserva la pareja pero deja de seguir a la
+  OC; **Usar nombre automático** lo reactiva.
+
+### 7. Datos del XML (CFDI)
+
+Asigna el XML de la factura a su documento. La app extrae y muestra:
+
+- **Sufijo del UUID**, destacado y con botón de copiar.
+- UUID completo, RFC Emisor y RFC Receptor, cada uno con su botón **Copiar**.
+
+El asunto y el nombre del ZIP se previsualizan con esos datos. Sin XML se usan
+las plantillas literales y el ZIP se llamará `paquete.zip` con un aviso.
+
+### 8. Ayuda para la consulta del SAT (JRC)
+
+En perfiles con `showSatHelper` aparece **Ayuda para la consulta del SAT**:
+
+1. Copia el folio fiscal (UUID) y los RFC.
+2. Abre el portal del SAT en otra pestaña.
+3. Resuelve el captcha y guarda la consulta como PDF.
+4. Vuelve a la app y asigna ese PDF a **Consulta de verificación de
+   comprobantes fiscales (SAT)**.
+
+La app **no automatiza el captcha**, no hace scraping y no prellena el portal.
+
+### 9. Revisar el correo
+
+En **Correo** revisa o edita **Para**, **CC** y **Asunto**. Puedes escribir
+varios correos separados por coma, espacio o punto y coma, pegarlos juntos o
+quitarlos con la × de cada chip.
+
+- El asunto se calcula con el XML; si lo editas a mano, ya no se sobrescribe.
+- **Restaurar asunto automático** y **Restaurar destinatarios del perfil**
+  vuelven a los valores del JSON.
+- Usa **Copiar** para llevar los datos a Gmail si el `mailto:` no los rellena.
+
+### 10. Generar el ZIP
+
+Revisa el **Resumen del ZIP**: nombres finales, tamaño total, archivos sin
+asignar y advertencias. Puedes desmarcar **Incluir en el ZIP** en cualquier
+tarjeta.
+
+Toca **Generar ZIP**. La app procesa un archivo a la vez y muestra el progreso.
+Si cambia cualquier cosa del paquete, el ZIP queda **desactualizado** y hay que
+regenerarlo.
+
+### 11. Descargar y adjuntar en Gmail
+
+1. Toca **Descargar ZIP** y guarda el archivo en el teléfono (normalmente en
+   **Descargas**).
+2. Toca **Abrir Gmail con el correo listo**. Se abre Gmail con Para, CC y
+   Asunto.
+3. Adjunta el ZIP manualmente con el clip (**Adjuntar archivo**) desde
+   Descargas.
+
+El `mailto:` **no adjunta archivos**; por eso el ZIP se descarga aparte. No se
+usa la Web Share API porque Chrome en Android no comparte ZIP de forma fiable.
+
+### 12. Empezar de nuevo
+
+**Empezar de nuevo** pide confirmación, vacía archivos, checklist, XML, correo
+editado y ZIP, y conserva el cliente seleccionado. Es útil para preparar la
+siguiente entrega sin volver a elegir el perfil.
+
+### Avisos de la PWA
+
+- La primera vez que la app queda cacheada aparece **«Lista para funcionar sin
+  conexión»**. Puedes cerrar el aviso.
+- Cuando hay una versión nueva aparece **«Hay una versión nueva. Actualiza
+  cuando termines tu envío»**. La app **no recarga sola**.
+- Si hay archivos o marcas, **Actualizar ahora** pide confirmación porque no hay
+  persistencia y se perdería el trabajo.
+- La app revisa si hay versión nueva al volver a primer plano y cada hora,
+  aproximadamente.
+
+## Instalar la PWA en Android
+
+1. Abre la URL de la app en **Chrome** (debe ser HTTPS).
+2. Toca el menú **⋮** y elige **Instalar aplicación** o **Agregar a la pantalla
+   de inicio**.
+3. Confirma. La app se abre en modo independiente (`standalone`), con su ícono
+   y sin la barra del navegador.
+4. La primera vez necesita conexión para cachear la app. Después puede abrirse
+   sin conexión; el envío de Gmail sí requiere internet.
 
 ## Configurar clientes (`src/data/clients.json`)
 
-El JSON se valida al arrancar. Si algo está mal, la app lo indica en pantalla
-con la ruta exacta del problema. Los cambios requieren recargar la app.
+El JSON se valida al arrancar. Si algo está mal, la app muestra el error en
+pantalla con la ruta del problema. Los cambios requieren recargar la app.
 
 ### `defaults`
 
-Valores que heredan todos los clientes que no los definan:
+Valores que heredan los clientes que no los definan:
 
-| Campo              | Descripción                                                        |
-| ------------------ | ------------------------------------------------------------------ |
-| `cc`               | Arreglo de correos en copia oculta (obligatorio, no puede ir vacío) |
-| `subjectTemplate`  | Plantilla del asunto; por defecto `BARLET - {uuidSuffix}`           |
-| `body`             | Cuerpo del correo (vacío = solo el ZIP adjunto)                    |
-| `zipNameTemplate`  | Nombre del ZIP sin `.zip`; por defecto `{uuidSuffix}`               |
+| Campo             | Descripción                                                        |
+| ----------------- | ------------------------------------------------------------------ |
+| `cc`              | Arreglo de correos en copia (obligatorio, no puede ir vacío)       |
+| `subjectTemplate` | Plantilla del asunto; por defecto `BARLET - {uuidSuffix}`           |
+| `body`            | Cuerpo del correo (vacío = solo el ZIP adjunto)                    |
+| `zipNameTemplate` | Nombre del ZIP sin `.zip`; por defecto `{uuidSuffix}`               |
 
 Variables disponibles: `{uuidSuffix}`, `{uuid}`, `{rfcEmisor}`,
 `{rfcReceptor}` y `{clientName}`. En `autoRenameTemplate` también existe
 `{pairedBaseName}`.
 
-- `renameSuggestions`: textos sugeridos al renombrar archivos.
-- `satVerifyUrl`: portal del SAT que abre la ayuda. Se usa solo en perfiles con
-  `showSatHelper: true`; debe ser una URL https.
+Otros campos globales:
+
+- `renameSuggestions`: textos sugeridos al renombrar.
+- `satVerifyUrl`: portal del SAT para perfiles con `showSatHelper: true`. Debe
+  ser una URL `https` válida.
 
 ### Agregar un cliente nuevo
 
@@ -212,8 +237,33 @@ No hace falta tocar código: agrega un objeto al arreglo `clients` y recarga.
   "subjectTemplate": "BARLET - {uuidSuffix}",
   "showSatHelper": false,
   "documents": [
-    { "key": "factura", "label": "Factura", "kind": "pdf", "required": true, "multiple": false },
-    { "key": "xml", "label": "XML de la factura", "kind": "xml", "required": true, "multiple": false, "isCfdiSource": true }
+    {
+      "key": "factura",
+      "label": "Factura",
+      "kind": "pdf",
+      "required": true,
+      "multiple": false
+    },
+    {
+      "key": "xml",
+      "label": "XML de la factura",
+      "kind": "xml",
+      "required": true,
+      "multiple": false,
+      "isCfdiSource": true
+    },
+    {
+      "key": "oc",
+      "label": "Orden de compra",
+      "required": true,
+      "multiple": false
+    },
+    {
+      "key": "remision",
+      "label": "Remisión",
+      "required": true,
+      "multiple": false
+    }
   ]
 }
 ```
@@ -221,179 +271,112 @@ No hace falta tocar código: agrega un objeto al arreglo `clients` y recarga.
 Reglas:
 
 - `id`: minúsculas, números y guiones; no se puede repetir.
-- `to` y `cc`: arreglos de correos. Si omitas `cc`, se usa `defaults.cc`.
+- `to` y `cc`: arreglos de correos. Si omites `cc`, se usa `defaults.cc`.
   Puedes dejar `to` vacío (`[]`) y escribirlo en pantalla.
 - `documents[].key`: único dentro del cliente; identifica al slot.
 - `multiple: true`: el slot admite varios archivos.
 - `required`: solo afecta avisos del checklist; nunca bloquea el ZIP.
 - `isCfdiSource: true`: ese XML alimenta el UUID y los RFC del correo.
-- `showSatHelper: true`: muestra la ayuda del SAT (enlace al portal y datos
-  copiables). Requiere un documento de verificación en el checklist.
-- `pairsWith`: clave del documento con el que se empareja (p. ej. `"oc"`).
+- `showSatHelper: true`: muestra la ayuda del SAT. Requiere un documento de
+  verificación en el checklist.
+- `pairsWith`: clave del documento con el que se empareja (por ejemplo `"oc"`).
   Requiere `autoRenameTemplate`, por ejemplo `"Remision {pairedBaseName}"`.
 
-> Los correos de **OSSA**, **Dicom** y **JRC** vienen vacíos (`[]`) a
-> propósito: agrégalos en `src/data/clients.json` cuando los tengas. Pipas
-> Ledesma ya incluye sus destinatarios de ejemplo.
+> Los correos de **OSSA**, **Dicom** y **JRC** vienen vacíos (`[]`) a propósito:
+> agrégalos en `src/data/clients.json` cuando los tengas. Pipas Ledesma ya
+> incluye destinatarios de ejemplo.
 
-## Despliegue
+## Despliegue en Vercel (raíz del dominio)
 
-Es una app estática: publica la carpeta `dist/` en Netlify, Cloudflare Pages o
-GitHub Pages (siempre con HTTPS para que funcione el service worker y la PWA
-instalable).
+El despliegue objetivo es **Vercel en la raíz** (`base: '/'`). La app es
+estática, así que también funciona en Netlify, Cloudflare Pages o GitHub Pages.
 
-- **Netlify / dominio propio**: `npm run build` y publica `dist/`.
-- **GitHub Pages bajo subruta** (por ejemplo `/packerium/`):
+### Desde la interfaz de Vercel
 
-  ```bash
-  VITE_BASE_PATH=/packerium/ npm run build
-  ```
+1. Sube el repositorio a GitHub/GitLab/Bitbucket.
+2. En Vercel, **Add New → Project** e importa el repositorio.
+3. Vercel detecta **Vite** automáticamente. Si no, configura:
+   - **Framework Preset:** Vite
+   - **Build Command:** `npm run build`
+   - **Output Directory:** `dist`
+   - **Install Command:** `npm install`
+   - **Node.js Version:** 20.19 o superior.
+4. No definas `VITE_BASE_PATH` (o déjalo en `/`) para publicar en la raíz.
+5. Deploy. La URL de producción debe abrirse con HTTPS para que el service
+   worker y la instalación de la PWA funcionen.
 
-  El valor se aplica a `base` de Vite y al manifest de la PWA.
+### Desde la terminal
 
-## Privacidad
+```bash
+npm install -g vercel
+vercel          # primera vez: vincula el proyecto
+vercel --prod   # despliegue de producción
+```
 
-Los documentos fiscales nunca salen del dispositivo. Las pruebas usan
-fixtures ficticios; no se deben agregar facturas, XML ni correos reales al
-repositorio.
+### Subruta opcional
 
-## Decisiones de la fase 1
+Si algún día publicas bajo una subruta (por ejemplo GitHub Pages en
+`/packerium/`), compila con:
 
-- **CSS propio con variables** (sin framework de UI) para mantener el paquete
-  pequeño y el diseño mobile-first.
-- **Validación propia** en TypeScript en lugar de una librería de esquemas:
-  menos dependencias y mensajes en español ajustados al proyecto.
-- **Íconos generados con un script** (`scripts/generate-icons.mjs`) usando solo
-  `node:zlib`, para no añadir dependencias de imágenes.
-- Los archivos PNG de los íconos se versionan en `public/`; se regeneran con
-  `npm run icons`.
+```bash
+VITE_BASE_PATH=/packerium/ npm run build
+```
 
-## Decisiones del Hito 2
+Ese valor se aplica a `base` de Vite y al manifest de la PWA. En Vercel en la
+raíz no lo uses.
 
-- **Estado del checklist en memoria** (Pinia), sin `localStorage`. Cada
-  elemento marcado es un `SlotEntry` con `fileId: null`; en el Hito 3 se
-  reemplazará por el archivo real sin cambiar la estructura del checklist.
-- **Un slot múltiple está "listo" desde su primer elemento.** La barra de
-  avance cuenta documentos del perfil, no archivos.
-- **El renglón completo del checkbox es el área táctil** (mínimo 56 px de
-  alto), pensado para usarse con una mano a 360 px de ancho.
-- **La lista solo advierte**: marcar o dejar documentos pendientes nunca
-  bloquea la app.
-- **`no-undef` desactivado en archivos TypeScript/Vue**: TypeScript y
-  `vue-tsc` ya validan los globales del DOM (`window`, `Event`, etc.) y ESLint
-  generaba falsos positivos.
+## Problemas conocidos y limitaciones
 
-## Decisiones del Hito 3
+- **Cero persistencia.** Archivos, nombres, emparejamientos, XML, correo y ZIP
+  viven en memoria. Al recargar o cerrar la pestaña se pierden. Por eso la PWA
+  no se actualiza sola y la app intenta avisar antes de recargar.
+- **El aviso de recarga puede no aparecer en móvil.** Chrome en Android ignora
+  el texto de `beforeunload` y a veces el diálogo completo. Es una red de
+  seguridad, no una garantía.
+- **HEIC/HEIF no se convierte.** Se detecta y se conserva, pero no se
+  previsualiza ni se pasa a PDF. Usa JPEG o PNG.
+- **Adjuntar el ZIP en Gmail es manual.** `mailto:` no permite adjuntos; el ZIP
+  se descarga y se adjunta con el clip desde Descargas. La Web Share API no es
+  fiable con ZIP en Chrome Android.
+- **El captcha del SAT es manual.** La app solo copia los datos y abre el
+  portal; no automatiza la consulta.
+- **Límite de Gmail.** Si el ZIP supera ~25 MB, se advierte pero no se bloquea.
+  Gmail podría rechazar el adjunto.
+- **Colisiones de nombres.** Bloquean la generación del ZIP hasta aplicar un
+  sufijo `(2)`, `(3)`… desde el resumen o desde la tarjeta.
+- **Sin backend ni historial.** No hay cuentas, base de datos ni registro de
+  envíos.
+- **Verificación en dispositivo.** La lógica está cubierta por pruebas
+  unitarias, pero la instalación real de la PWA, la actualización en Vercel y el
+  flujo completo con fotos reales en el Galaxy A33 deben probarse a mano.
 
-- **La asignación vive en `WorkFile.slotKey`** (store `workspace`), no en
-  `SlotEntry.fileId`. Así hay una sola fuente de verdad y el checklist
-  conserva sus marcas manuales. `SlotEntry.fileId` queda reservado y en `null`.
-- **Un documento está listo con archivos asignados o con una marca manual.**
-  El avance (`calculateProgress`) recibe los conteos por slot y suma ambos.
-- **Las marcas manuales siguen existiendo** para documentos que no se cargan a
-  la app. En slots simples, el checkbox ahora significa «marcar como listo sin
-  archivo»; no desasigna ni borra archivos.
-- **Slots múltiples**: el contador muestra primero los **archivos asignados** y
-  además las marcas manuales. Los botones **− / +** solo ajustan las marcas
-  manuales (nunca borran archivos); el botón − se deshabilita en cero. Así el
-  contador refleja los archivos sin volver destructivo el control.
-- **Un slot simple con varios archivos solo advierte**; no se impide asignar
-  ni se bloquea el resto del flujo.
-- **Duplicados**: se considera duplicado el mismo nombre + tamaño + fecha de
-  modificación. Se omite y se avisa con la lista de nombres; no se agrega en
-  silencio.
-- **Object URLs**: uno por archivo, con `loading="lazy"` y `decoding="async"`.
-  Se liberan al quitar el archivo, al reiniciar el área de trabajo y al cambiar
-  de cliente. No se usa base64.
-- **HEIC/HEIF**: se detectan por extensión o MIME. No se intenta renderizarlos;
-  se muestra un ícono genérico y un aviso claro, sin romper la app.
-- **Límite de Gmail**: si el total supera 25 MB se muestra un aviso suave. No
-  bloquea ninguna acción.
-- **Quitar un archivo pide confirmación** (es irreversible en la sesión).
-- **Fuera de este hito**: renombrar, leer XML, convertir a PDF, correo editable,
-  ZIP y emparejamiento OC ↔ remisión. `originalName` se conserva intacto para
-  que el Hito 4 lo use como base.
+## Estructura del proyecto
 
-## Decisiones del Hito 4
+```
+src/
+  main.ts                 # arranque de Vue, Pinia y manejo global de errores
+  App.vue                 # shell de la app y avisos globales
+  data/clients.json       # perfiles de cliente (fuente de verdad)
+  types/                  # tipos de cliente, checklist, archivos, CFDI, pairing
+  services/               # lógica pura: validación, CFDI, nombres, ZIP, PDF…
+  stores/                 # Pinia: sesión, archivos, CFDI, correo, ZIP, avisos
+  composables/            # portapapeles, PWA y protección de trabajo
+  components/             # tarjetas, checklist, correo, ZIP, SAT, avisos
+  assets/styles/main.css  # CSS propio con variables (claro/oscuro)
+public/                   # íconos PWA y favicon
+scripts/                  # generador de íconos
+docs/PROGRESS.md          # estado verificado, decisiones y pendientes
+```
 
-- **Nombre derivado**: `WorkFile` guarda `baseName`, `nameExtension` y
-  `nameOrigin`; el nombre final siempre se calcula con `finalNameOf` en
-  `src/services/naming.ts`. No se guarda un `finalName` que pueda quedar
-  desactualizado.
-- **La extensión es fija** y conserva su texto original (por ejemplo, `.JPG`).
-  El Hito 6 solo tendrá que cambiar `nameExtension` a `.pdf`.
-- **Solo se edita la base**: el usuario escribe libremente o elige una
-  sugerencia de `renameSuggestions`. La extensión se muestra al lado y no es
-  editable.
-- **Restaurar nombre original** recupera la base del `originalName` y conserva
-  la extensión actual; así no deshace por accidente una futura conversión a
-  PDF. `originalName` nunca se modifica.
-- **Validación permisiva pero explícita**: se rechazan nombres vacíos,
-  caracteres inválidos, caracteres de control, punto final y bases de más de
-  120 caracteres, con mensajes en español.
-- **Colisiones solo advierten**: se comparan todos los nombres finales sin
-  distinguir mayúsculas. La app no renombra sola; el usuario decide con
-  **Agregar sufijo (2)**, que busca el siguiente número libre (`(2)`, `(3)`…).
-- **Sin persistencia**: al cambiar de cliente se reinician archivos, nombres y
-  checklist.
-- No se agregaron dependencias.
+## Verificación
 
-## Decisiones del Hito 5
+Antes de cerrar un cambio:
 
-- **Parseo puro con `DOMParser`**: `src/services/cfdi.ts` no depende de Vue ni
-  de Pinia, nunca lanza excepciones y resuelve los nodos por
-  namespace/`localName`, no por el prefijo textual. Funciona igual con CFDI 3.3
-  y 4.0 y con prefijos distintos (`cfdi:`, `x:`…).
-- **El UUID es el dato imprescindible**: sin Comprobante, sin timbre o con UUID
-  vacío se devuelve un error en español. Si solo falta un RFC, se devuelve
-  `ok: true` con el campo en `null` y una advertencia, para no bloquear el resto
-  del flujo.
-- **`uuidSuffix`** es lo que sigue al último guion del UUID. Si no hay guion (o
-  el último segmento está vacío), se usa el UUID completo y se advierte.
-- **Estado ligado al `WorkFile`**: el store `cfdi` guarda una entrada por id de
-  archivo y solo lee el XML asignado a un documento con `isCfdiSource: true`.
-  Al desasignar, quitar o reemplazar el archivo se limpia; renombrarlo no
-  vuelve a leerlo porque los datos dependen del contenido.
-- **Varios XML en el mismo documento**: se usa el **primero asignado**
-  (`WorkFile.assignmentOrder`) y se muestra un aviso. Nunca se bloquea.
-- **Plantillas visibles**: `renderTemplate` deja las variables sin valor tal
-  cual (`{rfcEmisor}`) para que el usuario note el dato faltante; nunca escribe
-  `undefined`. El nombre del ZIP se sanea con las reglas de `naming.ts` y usa
-  `paquete.zip` como respaldo.
-- **Copiado con respaldo**: `useClipboard` usa `navigator.clipboard` y, si no
-  está disponible o falla (contexto no seguro), un `textarea` temporal con
-  `document.execCommand('copy')`. La confirmación «Copiado» se limpia sola.
-- **Nueva devDependency `happy-dom`**: Vitest corre en entorno `node` y no
-  incluye `DOMParser`. Se usa **solo en las pruebas** de CFDI, del store y del
-  portapapeles; la app no la importa ni la incluye en el build.
+```bash
+npm run test:run
+npm run lint
+npm run build
+```
 
-## Decisiones del Hito 8
-
-- **Generación y descarga**: el resumen es puro (`services/zipPlan.ts`), el ZIP
-  se arma con `fflate` cargado con `import()` dinámico y la descarga usa
-  `<a download>` + `URL.createObjectURL`. La imagen convertida a PDF no entra al
-  ZIP.
-- **Sin botón Compartir**: el Hito 8 lo incluyó con la Web Share API, pero en el
-  Galaxy A33 (Chrome en Android) no compartía archivos ZIP. El Hito 8.1 lo
-  retiró por completo. El flujo vigente es **Generar ZIP → Descargar ZIP →
-  Abrir Gmail con el correo listo → adjuntar el ZIP manualmente**.
-- **Estado del ZIP**: `idle | generating | ready | stale | error` con una firma
-  del contenido; cualquier cambio deja el ZIP desactualizado y hay que
-  regenerarlo. Sin persistencia.
-
-## Decisiones del Hito 9
-
-- **Emparejamiento genérico**: el JSON decide qué documento se empareja con
-  cuál (`pairsWith`) y cómo se nombra (`autoRenameTemplate` con
-  `{pairedBaseName}`). El código no conoce a OSSA; un perfil sin esos campos se
-  comporta igual que antes.
-- **Nombre derivado**: `finalNameOf(file, autoBaseName?)` es la única forma de
-  calcular el nombre final. El archivo solo guarda `pairedWithFileId` y
-  `pairingOrder`; la base original nunca se sobrescribe, así que desemparejar
-  devuelve el nombre propio. Renombrar a mano conserva la pareja pero deja de
-  seguir a la OC, y **Usar nombre automático** lo reactiva.
-- **Permisivo**: N órdenes y M remisiones con conteos distintos, una OC con
-  varias remisiones (`(2)`, `(3)`…) o remisiones sin pareja solo generan
-  avisos. Las colisiones de nombres siguen bloqueando el ZIP.
-- **ZIP al día**: el emparejamiento y los nombres automáticos entran en la
-  firma del ZIP, de modo que cualquier cambio lo deja `stale`.
+El build debe generar `dist/` con `sw.js`, `manifest.webmanifest` y los chunks
+dinámicos de `pdf-lib` y `fflate` dentro del precache del service worker.

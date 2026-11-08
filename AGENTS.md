@@ -1,5 +1,7 @@
 # AGENTS.md — Empaquetador de entregas (PWA mobile-first, Vue 3, sin backend)
 
+> **Estado del proyecto:** los hitos 1 a 11 están completos. **`docs/PROGRESS.md` es la fuente de verdad** sobre lo implementado y verificado; si este documento contradice `PROGRESS.md`, manda `PROGRESS.md`. Las secciones de plan (hitos, criterios de aceptación y fuera de alcance) se conservan como contexto histórico.
+>
 > Documento de contexto e instrucciones para un agente de IA (OpenCode). Léelo COMPLETO antes de escribir código. Nada de lo descrito aquí es opcional salvo que se indique. Si algo es ambiguo, NO inventes: deja un `TODO` documentado y continúa con la opción más simple y reversible.
 
 ---
@@ -230,7 +232,7 @@ Notas de implementación:
 
 ## 11. Conversión imagen → PDF
 
-- Solo para archivos de imagen (JPEG/PNG; investigar y manejar HEIC/HEIF: si el navegador no puede decodificarlo, avisar con mensaje claro en lugar de fallar).
+- Solo para archivos de imagen (JPEG/PNG). HEIC/HEIF se detecta y se conserva, pero **no se previsualiza ni se convierte**: se avisa con un mensaje claro en lugar de fallar. No se agregan decodificadores HEIC.
 - Es **opcional, por archivo** (interruptor). El usuario decide.
 - Antes de crear el PDF, **reducir** imágenes grandes (p. ej. lado largo máx. ~2000 px, calidad JPEG ~0.8; parametrizable en una constante) para controlar el peso (fotos de cámara pesan mucho).
 - Resultado: un PDF de una página por imagen. El nombre conserva la base del nombre (o el nombre editado) con extensión `.pdf`.
