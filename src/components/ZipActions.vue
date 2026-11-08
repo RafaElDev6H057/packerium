@@ -2,11 +2,6 @@
 import { computed, ref } from 'vue'
 
 import CopyButton from '@/components/CopyButton.vue'
-import {
-  canShareZip,
-  createShareProbeFile,
-  shareZipFile,
-} from '@/services/share'
 import { useCfdiStore } from '@/stores/cfdi'
 import { useEmailStore } from '@/stores/email'
 import { useSessionStore } from '@/stores/session'
@@ -16,12 +11,6 @@ const session = useSessionStore()
 const cfdi = useCfdiStore()
 const email = useEmailStore()
 const zip = useZipStore()
-
-const probeFile = createShareProbeFile()
-
-const shareSupported = computed(() =>
-  canShareZip(zip.zipFile ?? probeFile),
-)
 
 const message = ref('')
 const messageTone = ref<'info' | 'error'>('info')
@@ -35,18 +24,8 @@ const progressLabel = computed(() => {
   return `Generando ZIP… ${current.done} de ${current.total}${name}`
 })
 
-const primaryLabel = computed(() => {
-  if (zip.isGenerating) {
-    return 'Generando ZIP…'
-  }
-  if (!zip.isReady) {
-    return 'Generar ZIP'
-  }
-  return shareSupported.value ? 'Compartir ZIP' : 'Descargar ZIP'
-})
-
-const primaryDisabled = computed(
-  () => zip.isGenerating || (!zip.isReady && !zip.canGenerate),
+const generateDisabled = computed(
+  () => zip.isGenerating || !zip.canGenerate,
 )
 
 function setMessage(text: string, tone: 'info' | 'error' = 'info'): void {
@@ -54,25 +33,17 @@ function setMessage(text: string, tone: 'info' | 'error' = 'info'): void {
   messageTone.value = tone
 }
 
-async function ensureZip(): Promise<File | null> {
-  if (zip.isReady && zip.zipFile) {
-    return zip.zipFile
-  }
-  const ok = await zip.generate()
-  return ok ? zip.zipFile : null
-}
-
 async function generateZip(): Promise<void> {
   setMessage('')
   const ok = await zip.generate()
   if (ok) {
-    setMessage('ZIP listo. Puedes descargarlo o compartirlo.')
+    setMessage('ZIP listo. Puedes descargarlo y adjuntarlo en Gmail.')
   }
 }
 
 async function downloadZip(): Promise<void> {
   setMessage('')
-  const file = await ensureZip()
+  const file = zip.isReady && zip.zipFile ? zip.zipFile : await generateAndGet()
   if (!file) {
     return
   }
@@ -86,58 +57,12 @@ async function downloadZip(): Promise<void> {
   anchor.click()
   anchor.remove()
   window.setTimeout(() => URL.revokeObjectURL(url), 1000)
+  setMessage('ZIP descargado. Adjúntalo en Gmail con el clip.')
 }
 
-async function shareZip(): Promise<void> {
-  setMessage('')
-  const file = await ensureZip()
-  if (!file) {
-    return
-  }
-
-  if (!canShareZip(file)) {
-    setMessage(
-      'Este navegador no puede compartir archivos. Descarga el ZIP y adjúntalo manualmente en Gmail.',
-    )
-    return
-  }
-
-  const outcome = await shareZipFile(file, email.subject)
-  if (outcome === 'not-allowed') {
-    setMessage(
-      'ZIP listo. El navegador necesita otro toque: vuelve a tocar Compartir.',
-    )
-    return
-  }
-  if (outcome === 'unsupported') {
-    setMessage(
-      'Este navegador no puede compartir archivos. Descarga el ZIP y adjúntalo manualmente en Gmail.',
-    )
-    return
-  }
-  if (outcome === 'error') {
-    setMessage(
-      'No se pudo abrir el menú para compartir. Descarga el ZIP y adjúntalo manualmente.',
-      'error',
-    )
-    return
-  }
-  if (outcome === 'shared') {
-    setMessage('ZIP compartido.')
-  }
-  // `cancelled`: el usuario cerró el menú; no se muestra error.
-}
-
-function handlePrimary(): void {
-  if (!zip.isReady) {
-    void generateZip()
-    return
-  }
-  if (shareSupported.value) {
-    void shareZip()
-    return
-  }
-  void downloadZip()
+async function generateAndGet(): Promise<File | null> {
+  const ok = await zip.generate()
+  return ok ? zip.zipFile : null
 }
 
 function startOver(): void {
@@ -161,8 +86,7 @@ function startOver(): void {
   <section class="card zip-actions" aria-labelledby="zip-actions-title">
     <h2 id="zip-actions-title" class="card__title">ZIP y envío</h2>
     <p class="card__text">
-      Genera el paquete, descárgalo o compártelo con Gmail desde el menú del
-      sistema.
+      Genera el paquete, descárgalo y adjúntalo en Gmail desde el teléfono.
     </p>
 
     <p
@@ -195,7 +119,8 @@ function startOver(): void {
     <div class="zip-buttons">
       <button
         type="button"
-        class="button button--primary"
+        class="button"
+        :class="zip.isReady ? 'button--secondary' : 'button--primary'"
         :disabled="zip.isGenerating || !zip.canGenerate"
         @click="generateZip"
       >
@@ -204,21 +129,17 @@ function startOver(): void {
 
       <button
         type="button"
-        class="button button--secondary"
+        class="button"
+        :class="zip.isReady ? 'button--primary' : 'button--secondary'"
         :disabled="zip.isGenerating"
         @click="downloadZip"
       >
         Descargar ZIP
       </button>
 
-      <button
-        type="button"
-        class="button button--secondary"
-        :disabled="zip.isGenerating || !shareSupported"
-        @click="shareZip"
-      >
-        Compartir
-      </button>
+      <a class="button button--secondary" :href="email.mailto.url">
+        Abrir Gmail con el correo listo
+      </a>
 
       <button
         type="button"
@@ -230,10 +151,9 @@ function startOver(): void {
       </button>
     </div>
 
-    <p v-if="!shareSupported" class="hint">
-      Compartir archivos no está disponible en este navegador. Usa
-      <strong>Descargar ZIP</strong> y adjúntalo a mano en Gmail; también puedes
-      abrir el correo sin adjunto.
+    <p class="hint">
+      Después de descargar el ZIP, adjúntalo en Gmail con el clip (Adjuntar
+      archivo) desde Descargas.
     </p>
 
     <p v-if="!zip.canGenerate && !zip.isGenerating" class="hint">
@@ -283,19 +203,38 @@ function startOver(): void {
     </div>
 
     <p class="hint">
-      No se sabe de antemano si Gmail rellenará el asunto al compartir. Para, CC
-      y Asunto quedan copiables por si el menú del sistema no los lleva.
+      Si Gmail no toma el asunto o los destinatarios, usa los botones Copiar y
+      pégalos a mano.
     </p>
   </section>
 
-  <div class="action-bar" role="region" aria-label="Acción principal del ZIP">
+  <div class="action-bar" role="region" aria-label="Acciones del ZIP y el correo">
     <button
       type="button"
-      class="button button--primary action-bar__primary"
-      :disabled="primaryDisabled"
-      @click="handlePrimary"
+      class="button action-bar__button"
+      :class="!zip.isReady ? 'button--primary' : 'button--secondary'"
+      :disabled="generateDisabled"
+      @click="generateZip"
     >
-      {{ primaryLabel }}
+      {{ zip.isGenerating ? 'Generando ZIP…' : 'Generar ZIP' }}
     </button>
+
+    <button
+      type="button"
+      class="button action-bar__button"
+      :class="zip.isReady ? 'button--primary' : 'button--secondary'"
+      :disabled="zip.isGenerating"
+      @click="downloadZip"
+    >
+      Descargar ZIP
+    </button>
+
+    <a
+      class="button button--secondary action-bar__mail"
+      :href="email.mailto.url"
+      aria-label="Abrir Gmail con el correo listo"
+    >
+      Abrir Gmail con el correo listo
+    </a>
   </div>
 </template>

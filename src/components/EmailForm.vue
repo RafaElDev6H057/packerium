@@ -344,9 +344,11 @@ watch(
 
     <div class="email-actions">
       <a class="button button--primary" :href="email.mailto.url">
-        Abrir correo (sin adjunto)
+        Abrir Gmail con el correo listo
       </a>
-      <p class="hint">El ZIP se adjunta manualmente.</p>
+      <p class="hint">
+        Descarga el ZIP y adjúntalo manualmente con el clip de Gmail.
+      </p>
       <p v-if="email.mailto.warning" class="email-error" role="status">
         {{ email.mailto.warning }}
       </p>
