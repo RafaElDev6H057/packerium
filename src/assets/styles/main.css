@@ -62,6 +62,7 @@ html {
 body {
   margin: 0;
   min-height: 100dvh;
+  overflow-x: hidden;
   background:
     radial-gradient(circle at top, var(--bg-accent) 0, transparent 45%),
     var(--bg);
@@ -223,6 +224,9 @@ code {
   background: var(--surface-muted);
   color: var(--text);
   font: inherit;
+  /* 16 px evita el zoom automático de Chrome en Android. */
+  font-size: 16px;
+  scroll-margin-block: 32vh;
 }
 
 .text-input {
@@ -235,6 +239,9 @@ code {
   background: var(--surface-muted);
   color: var(--text);
   font: inherit;
+  /* 16 px evita el zoom automático de Chrome en Android. */
+  font-size: 16px;
+  scroll-margin-block: 32vh;
 }
 
 .hint {
@@ -427,6 +434,11 @@ code {
 .badge--required {
   border-color: color-mix(in srgb, var(--accent) 40%, transparent);
   color: var(--accent-strong);
+}
+
+.badge--optional {
+  border-color: var(--border);
+  color: var(--text-muted);
 }
 
 .badge--pending {
@@ -1381,8 +1393,9 @@ button.file-card__thumb {
 
 /* --- ZIP: resumen, acciones y barra fija (Hito 8) --- */
 
+/* Deja espacio para la barra fija de dos filas a 360 px. */
 .app--with-action-bar {
-  padding-bottom: calc(128px + env(safe-area-inset-bottom));
+  padding-bottom: calc(170px + env(safe-area-inset-bottom));
 }
 
 .file-card__include {
@@ -1643,6 +1656,10 @@ button.file-card__thumb {
     grid-template-columns: 1fr 1fr 1.4fr;
   }
 
+  .app--with-action-bar {
+    padding-bottom: calc(96px + env(safe-area-inset-bottom));
+  }
+
   .action-bar__mail {
     grid-column: auto;
   }
@@ -1870,3 +1887,60 @@ button.file-card__thumb {
 .sat-helper__steps li {
   overflow-wrap: anywhere;
 }
+
+/* --- Avisos globales (Hito 11) --- */
+
+.app-notices {
+  position: fixed;
+  top: calc(12px + env(safe-area-inset-top));
+  left: 50%;
+  z-index: 70;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  width: min(calc(100% - 24px), 560px);
+  transform: translateX(-50%);
+  pointer-events: none;
+}
+
+.app-notice {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 12px 14px;
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  background: var(--surface);
+  box-shadow: var(--shadow);
+  color: var(--text);
+  font-size: 0.9rem;
+  line-height: 1.45;
+  pointer-events: auto;
+}
+
+.app-notice--info {
+  border-color: color-mix(in srgb, var(--accent) 45%, var(--border));
+  background: color-mix(in srgb, var(--accent) 8%, var(--surface));
+}
+
+.app-notice--error {
+  border-color: var(--error-border);
+  background: var(--error-bg);
+  color: var(--error-text);
+}
+
+.app-notice__text {
+  overflow-wrap: anywhere;
+}
+
+.app-notice__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.app-notice__actions .button {
+  flex: 1 1 auto;
+  min-height: 44px;
+}
+

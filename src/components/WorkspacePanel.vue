@@ -91,6 +91,24 @@ watch(
   },
 )
 
+// Quitar un archivo o «Empezar de nuevo» también debe cerrar la vista previa
+// y limpiar avisos que ya no aplican.
+watch(
+  () => workspace.files.map((file) => file.id).join('|'),
+  () => {
+    if (
+      previewFile.value &&
+      !workspace.files.some((file) => file.id === previewFile.value?.id)
+    ) {
+      previewFile.value = null
+    }
+    if (workspace.files.length === 0) {
+      duplicates.value = []
+      pairingError.value = ''
+    }
+  },
+)
+
 function displayName(file: WorkFile): string {
   return pairing.displayName(file)
 }

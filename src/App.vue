@@ -2,17 +2,23 @@
 import CfdiInfoPanel from '@/components/CfdiInfoPanel.vue'
 import ClientSelect from '@/components/ClientSelect.vue'
 import EmailForm from '@/components/EmailForm.vue'
+import GlobalErrorNotice from '@/components/GlobalErrorNotice.vue'
 import PairingPanel from '@/components/PairingPanel.vue'
+import PwaUpdateNotice from '@/components/PwaUpdateNotice.vue'
 import SatHelper from '@/components/SatHelper.vue'
 import SlotChecklist from '@/components/SlotChecklist.vue'
 import WorkspacePanel from '@/components/WorkspacePanel.vue'
 import ZipActions from '@/components/ZipActions.vue'
 import ZipSummary from '@/components/ZipSummary.vue'
+import { useWorkGuard } from '@/composables/useWorkGuard'
 import { useClientsStore } from '@/stores/clients'
 import { useSessionStore } from '@/stores/session'
 
 const clientsStore = useClientsStore()
 const session = useSessionStore()
+
+// Avisa antes de recargar o cerrar si hay archivos cargados.
+useWorkGuard()
 </script>
 
 <template>
@@ -23,8 +29,13 @@ const session = useSessionStore()
     <header class="app__header">
       <p class="app__eyebrow">Empaquetador</p>
       <h1 class="app__title">Entregas listas para enviar</h1>
-      <p class="app__subtitle">Hito 10 · Ayuda SAT para JRC</p>
+      <p class="app__subtitle">Hito 11 · PWA, robustez móvil y documentación</p>
     </header>
+
+    <div class="app-notices" aria-label="Avisos de la aplicación">
+      <GlobalErrorNotice />
+      <PwaUpdateNotice />
+    </div>
 
     <main class="app__main">
       <section

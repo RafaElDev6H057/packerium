@@ -15,9 +15,15 @@ export default defineConfig({
   plugins: [
     vue(),
     VitePWA({
-      registerType: 'autoUpdate',
-      includeAssets: ['favicon.svg', 'apple-touch-icon.png', 'icon-192.png', 'icon-512.png', 'maskable-512.png'],
+      // `prompt` evita que una actualización recargue la pestaña por su cuenta:
+      // la app avisa y el usuario decide cuándo actualizar (no hay persistencia,
+      // así que una recarga automática borraría el trabajo en curso).
+      registerType: 'prompt',
+      // Los íconos del manifest y el webmanifest los agrega el plugin; aquí
+      // solo van los assets estáticos que no están declarados en el manifest.
+      includeAssets: ['favicon.svg', 'apple-touch-icon.png'],
       manifest: {
+        id: './',
         name: 'Empaquetador de entregas',
         short_name: 'Empaquetador',
         description:
@@ -31,6 +37,7 @@ export default defineConfig({
         background_color: '#0f172a',
         theme_color: '#0f172a',
         categories: ['productivity', 'business'],
+        prefer_related_applications: false,
         icons: [
           {
             src: 'icon-192.png',
@@ -53,8 +60,16 @@ export default defineConfig({
         ],
       },
       workbox: {
-        globPatterns: ['**/*.{js,css,html,svg,png,ico,webmanifest}'],
+        // Incluye todos los JS del build, también los chunks dinámicos de
+        // pdf-lib y fflate, para que convertir a PDF y generar el ZIP funcionen
+        // sin conexión después de la primera visita.
+        globPatterns: ['**/*.{js,css,html}'],
         cleanupOutdatedCaches: true,
+        // Margen para que un chunk grande (pdf-lib) no quede fuera del precache.
+        maximumFileSizeToCacheInBytes: 5 * 1024 * 1024,
+        // En modo `prompt` el service worker espera a que el usuario confirme.
+        skipWaiting: false,
+        clientsClaim: false,
       },
     }),
   ],

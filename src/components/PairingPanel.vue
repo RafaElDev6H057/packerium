@@ -1,9 +1,10 @@
 <script setup lang="ts">
-import { computed, ref } from 'vue'
+import { computed, ref, watch } from 'vue'
 
 import ImagePreview from '@/components/ImagePreview.vue'
 import { finalNameOf } from '@/services/naming'
 import { usePairingStore } from '@/stores/pairing'
+import { useSessionStore } from '@/stores/session'
 import { useWorkspaceStore } from '@/stores/workspace'
 import type { PairingGroup } from '@/services/pairing'
 import type { WorkFile } from '@/types/workspace'
@@ -17,6 +18,7 @@ import type { WorkFile } from '@/types/workspace'
 
 const pairing = usePairingStore()
 const workspace = useWorkspaceStore()
+const session = useSessionStore()
 
 interface PairingRow {
   id: string
@@ -26,6 +28,28 @@ interface PairingRow {
 
 const resultMessage = ref('')
 const previewRow = ref<PairingRow | null>(null)
+
+// Al quitar el archivo o cambiar de cliente, cierra la vista previa para no
+// mostrar un object URL que ya fue revocado.
+watch(
+  () => workspace.files.map((file) => file.id).join('|'),
+  () => {
+    if (
+      previewRow.value &&
+      !workspace.files.some((file) => file.id === previewRow.value?.id)
+    ) {
+      previewRow.value = null
+    }
+  },
+)
+
+watch(
+  () => session.currentClientId,
+  () => {
+    previewRow.value = null
+    resultMessage.value = ''
+  },
+)
 
 const sections = computed(() => pairing.plan.sections)
 const filePlans = computed(() => pairing.plan.files)

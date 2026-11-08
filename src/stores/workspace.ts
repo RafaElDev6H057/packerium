@@ -568,6 +568,8 @@ export const useWorkspaceStore = defineStore('workspace', () => {
     }
     files.value = []
     conversionErrors.value = {}
+    convertingFileId.value = null
+    assignmentSequence = 0
     pairingSequence = 0
   }
 

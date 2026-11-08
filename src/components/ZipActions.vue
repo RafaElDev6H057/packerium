@@ -50,13 +50,17 @@ async function downloadZip(): Promise<void> {
 
   const url = URL.createObjectURL(file)
   const anchor = document.createElement('a')
-  anchor.href = url
-  anchor.download = file.name
-  anchor.rel = 'noopener'
-  document.body.append(anchor)
-  anchor.click()
-  anchor.remove()
-  window.setTimeout(() => URL.revokeObjectURL(url), 1000)
+  try {
+    anchor.href = url
+    anchor.download = file.name
+    anchor.rel = 'noopener'
+    document.body.append(anchor)
+    anchor.click()
+  } finally {
+    anchor.remove()
+    // Se libera después de que el navegador haya iniciado la descarga.
+    window.setTimeout(() => URL.revokeObjectURL(url), 1000)
+  }
   setMessage('ZIP descargado. Adjúntalo en Gmail con el clip.')
 }
 
