@@ -1,8 +1,8 @@
 # PROGRESS — Empaquetador de entregas
 
 > Seguimiento de los hitos de `AGENTS.md` (sección 14). Última revisión:
-> **7 de noviembre de 2026**, sobre la rama `main`, commit de código `da2d4b0`
-> (Hito 8.1).
+> **7 de noviembre de 2026**, sobre la rama `main`, commit de código `793a03e`
+> (Hito 9).
 >
 > Criterio de este documento: lo marcado como **Verificado** se comprobó en el
 > repositorio, en `package.json`/`package-lock.json` o ejecutando comandos. Lo
@@ -21,11 +21,11 @@
 | 6 | Conversión imagen → PDF | Completado |
 | 7 | Correo editable | Completado |
 | 8 | Generación y descarga de ZIP (Compartir retirado en 8.1) | Completado |
-| 9 | OSSA: emparejamiento OC ↔ remisión | **Siguiente** |
-| 10 | Ayuda SAT para JRC | No iniciado |
+| 9 | OSSA: emparejamiento OC ↔ remisión | Completado |
+| 10 | Ayuda SAT para JRC | **Siguiente** |
 | 11 | Pulido PWA, pruebas en dispositivo, README y despliegue | No iniciado |
 
-**Siguiente pendiente: Hito 9 — Emparejamiento OC ↔ remisión.**
+**Siguiente pendiente: Hito 10 — Ayuda SAT para JRC.**
 
 ### Verificación del Hito 2 (histórica)
 
@@ -64,7 +64,8 @@ Hito 5 (20 archivos, +1880/−6), `70dae70` contiene el Hito 6 (15 archivos,
 +1569/−5), `5db2a2b` contiene el Hito 7 (9 archivos, +1339/−117) y `4cb3ceb`
 contiene el Hito 8 (24 archivos, +2362/−49) y agrega `fflate` como dependencia
 de ejecución; `da2d4b0` contiene el Hito 8.1 (6 archivos, +73/−340), que retira
-Compartir.
+Compartir; `793a03e` contiene el Hito 9 (21 archivos, +2484/−32), que agrega el
+emparejamiento de documentos.
 
 No es posible verificar desde el historial si el Hito 1 se desarrolló antes de
 inicializar Git; lo que sí queda confirmado es **qué archivos quedaron incluidos
@@ -939,6 +940,74 @@ documento.
 - El flujo real de descargar el ZIP y adjuntarlo en Gmail desde el Galaxy A33:
   **No verificado** desde el repositorio.
 
+## 9.2. Hito 9 — Emparejamiento OC ↔ remisión
+
+**Fecha:** 7 de noviembre de 2026. **Commit del código:** `793a03e`.
+
+### Resultado funcional
+
+- **Genérico y dirigido por el JSON**: se activa solo si un documento declara
+  `pairsWith` y `autoRenameTemplate`. Hoy lo usa OSSA (remisiones → OC); los
+  demás perfiles no cambian.
+- En la tarjeta origen aparece **«Emparejar con: Órdenes de compra»**, con las
+  opciones del documento destino (ícono y nombre final) y una miniatura. Se
+  puede volver a **Sin emparejar**. En el panel, las miniaturas abren la vista
+  previa existente.
+- El panel **Emparejamiento de documentos** agrupa cada OC con sus remisiones,
+  lista los archivos sin pareja, muestra los conteos y avisa si no coinciden.
+  Nunca bloquea. **«Emparejar por orden de carga»** confirma y solo completa
+  parejas libres, sin sobrescribir las existentes.
+- Nombre automático: `Remision {base de la OC}` + la extensión **final** de la
+  remisión (`.pdf` si se convirtió). Se actualiza al renombrar la OC. Varias
+  remisiones sobre una OC reciben `(2)`, `(3)`… según el orden de
+  emparejamiento, y se recalculan al desemparejar.
+- **Renombrar a mano** o **restaurar el nombre original** conserva la pareja
+  pero deja de seguir a la OC; la tarjeta lo avisa y ofrece **«Usar nombre
+  automático»**. Desemparejar, desasignar, reasignar o quitar la OC/remisión
+  limpia la pareja y vuelve a la base propia; una pareja huérfana se ignora con
+  aviso.
+- El **resumen y el ZIP** usan el nombre automático visible y suman los avisos
+  de emparejamiento. El emparejamiento invalida el ZIP (`stale`); las
+  **colisiones siguen bloqueando** la generación.
+
+### Archivos
+
+Nuevos en `793a03e`: `src/services/pairing.ts` y su prueba, `src/stores/pairing.ts`
+y su prueba, `src/components/PairingPanel.vue` y `src/types/pairing.ts`.
+
+Modificados: `src/types/workspace.ts` (`pairedWithFileId`, `pairingOrder`),
+`src/stores/workspace.ts` (asignación, quitar, renombrar y sufijos),
+`src/services/naming.ts` (`finalNameOf` acepta base automática),
+`src/services/zipPlan.ts` (+`pairingWarnings`), `src/stores/zip.ts`,
+`FileCard.vue`, `WorkspacePanel.vue`, `SlotItem.vue`, `ImagePreview.vue`,
+`ZipSummary.vue`, `App.vue`, `main.css`, `zipPlan.test.ts` y `zip.test.ts`.
+
+### Modelo y decisiones
+
+- **El nombre automático se deriva, no se guarda**: `finalNameOf(file,
+  autoBaseName?)` sigue siendo la única derivación; el `WorkFile` solo gana
+  `pairedWithFileId` y `pairingOrder`. La base propia no se sobrescribe.
+- `services/pairing.ts` es puro (`buildPairingPlan`, `canPairWith`,
+  `planPairByOrder`) y devuelve grupos, nombres, sufijos, truncado, parejas
+  inválidas y avisos. `stores/pairing.ts` une `session` con `workspace` y delega
+  en `workspace.setPairing`; `assignFile`/`removeFile` limpian parejas.
+- El sufijo se agrega después de renderizar la plantilla; el truncado recorta
+  solo la parte de la OC y avisa. `workspace.addSuffixToName` acepta base y
+  nombres ocupados visibles, así que resuelve también nombres automáticos.
+- UI mobile-first con desplegables nativos y botones de 44 px. Sin dependencias
+  nuevas.
+
+### Verificación
+
+- `npm run test:run`: **19 archivos, 231 pruebas en verde** (28 nuevas: 14 del
+  servicio, 11 del store, 2 del store de ZIP y 1 del plan).
+- `npm run build`: **sin errores**; bundle inicial **175.46 kB** (gzip 59.95 kB)
+  frente a 157.26 kB del Hito 8.1 (+18.20 kB; gzip +4.72 kB). `fflate`
+  (11.30 kB) y pdf-lib (428.46 kB) no cambian; la PWA precacheó 18 entradas.
+- `npm run lint`: **sin hallazgos**.
+- Revisión a 360 px y prueba en el Galaxy A33 con 8 OCs y 8 remisiones:
+  **No verificado** desde el repositorio.
+
 ## 10. Decisiones técnicas vigentes
 
 Estas convenciones deben respetarse en los hitos siguientes:
@@ -1069,6 +1138,25 @@ Estas convenciones deben respetarse en los hitos siguientes:
 36. **Empezar de nuevo**: `session.resetDelivery()`, `cfdi.reset()`,
     `email.resetFromClient()` y `zip.reset()` limpian la entrega y revocan los
     object URLs, pero conservan el cliente seleccionado. Requiere confirmación.
+37. **Emparejamiento dirigido por el perfil**: solo se activa con `pairsWith` +
+    `autoRenameTemplate` en el JSON; el código no conoce clientes concretos. Un
+    perfil sin esos campos se comporta como antes (Hito 9).
+38. **Nombre automático derivado**: `finalNameOf(file, autoBaseName?)` sigue
+    siendo la única derivación; el `WorkFile` guarda solo `pairedWithFileId` y
+    `pairingOrder`. La base propia no se sobrescribe, así que desemparejar,
+    desasignar o quitar la pareja devuelve el nombre original. Renombrar a mano
+    o restaurar el nombre original conserva la pareja pero desactiva el nombre
+    automático; «Usar nombre automático» lo reactiva.
+39. **Emparejamiento permisivo**: N órdenes y M remisiones con N ≠ M, una orden
+    con varias remisiones y remisiones sin pareja son válidos. Solo se avisa.
+    Los sufijos `(2)`, `(3)`… se asignan por `pairingOrder` y se recalculan al
+    desemparejar. «Emparejar por orden de carga» solo completa pares libres.
+40. **`services/pairing.ts` es puro** y devuelve grupos, nombres y avisos; el
+    store `pairing` solo orquesta con `session`/`workspace`. Las mutaciones
+    siguen viviendo en `workspace`, que limpia parejas al desasignar, reasignar
+    o quitar archivos. El ZIP usa el nombre visible y recibe los avisos de
+    emparejamiento; el emparejamiento invalida el ZIP y las colisiones siguen
+    bloqueando.
 
 ## 11. Limitaciones y pendientes conocidos
 
@@ -1099,12 +1187,17 @@ Estas convenciones deben respetarse en los hitos siguientes:
   muestra el error y no se bloquea el resto del flujo.
 - Los **avisos de configuración** se muestran de forma global; incluyen, por
   ejemplo, clientes con `to` vacío aunque no sea el cliente activo.
-- **Hitos 9 a 11 no iniciados**: faltan emparejamiento OC ↔ remisión, ayuda SAT
-  y pulido PWA.
+- **Hitos 10 y 11 no iniciados**: faltan la ayuda SAT para JRC y el pulido PWA
+  con pruebas en dispositivo.
 - La revisión visual del Hito 2 a 360 × 800, la del Hito 3 a 360 px, la del
   Hito 4 a 360 px, la del Hito 5 a 360 px, la del Hito 6 a 360 px, la del
-  Hito 7 a 360 px, la del Hito 8 a 360 px, la del Hito 8.1 a 360 px y las
-  pruebas en un Galaxy A33 real: **No verificado** desde el repositorio.
+  Hito 7 a 360 px, la del Hito 8 a 360 px, la del Hito 8.1 a 360 px, la del
+  Hito 9 a 360 px y las pruebas en un Galaxy A33 real: **No verificado** desde
+  el repositorio.
+- **Emparejamiento OC ↔ remisión**: implementado en el Hito 9. Queda **No
+  verificado** en el dispositivo el flujo real con 8 OCs y 8 remisiones, sobre
+  todo la legibilidad de los desplegables y del panel a 360 px. Las pruebas
+  cubren la lógica pura y del store con archivos ficticios.
 - **Compartir retirado**: Chrome en Android no compartía el ZIP con la Web
   Share API en el Galaxy A33. La app ya no ofrece Compartir; el usuario descarga
   el ZIP y lo adjunta a mano en Gmail. El flujo manual completo en el
@@ -1149,6 +1242,8 @@ npx vitest run src/stores/email.test.ts
 npx vitest run src/services/zipPlan.test.ts
 npx vitest run src/services/zip.test.ts
 npx vitest run src/stores/zip.test.ts
+npx vitest run src/services/pairing.test.ts
+npx vitest run src/stores/pairing.test.ts
 
 # Build para GitHub Pages bajo subruta
 VITE_BASE_PATH=/packerium/ npm run build

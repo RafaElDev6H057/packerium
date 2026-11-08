@@ -35,7 +35,10 @@ suben documentos a ningún servidor.
       Gmail con el correo listo y adjuntando el ZIP descargado. Sin persistencia.
       *(Hito 8.1 retiró el botón Compartir: Chrome en Android no comparte archivos
       ZIP con la Web Share API.)*
-- [ ] Hito 9 — OSSA: emparejamiento OC ↔ remisión
+- [x] **Hito 9 — Emparejamiento OC ↔ remisión**: genérico y dirigido por el
+      JSON; cada remisión se empareja con su orden de compra, se renombra sola
+      como `Remision {nombre de la OC}` y el ZIP usa ese nombre. Conteos
+      distintos y remisiones sin pareja solo advierten. Sin persistencia.
 - [ ] Hito 10 — Ayuda SAT para JRC
 - [ ] Hito 11 — Pulido PWA, pruebas en dispositivo y despliegue
 
@@ -69,6 +72,7 @@ src/
     checklist.ts       # estado y avance del checklist
     workspace.ts       # archivos cargados y su asignación
     cfdi.ts            # datos extraídos del XML
+    pairing.ts         # contexto de emparejamiento para la UI
   services/
     validation.ts      # validación y normalización del JSON
     clients.ts         # carga + herencia de defaults
@@ -78,12 +82,17 @@ src/
     cfdi.ts            # parseo de CFDI (UUID y RFC)
     templates.ts       # asunto y nombre del ZIP con variables
     emails.ts          # validación, parseo de destinatarios y mailto
+    zipPlan.ts         # resumen previo del ZIP (puro)
+    zip.ts             # generación del ZIP con fflate
+    pairing.ts         # grupos, nombres automáticos y avisos (puro)
   stores/
     clients.ts         # configuración de clientes
     session.ts         # cliente actual + checklist (sin persistencia)
     workspace.ts       # archivos de la sesión (sin persistencia)
     cfdi.ts            # datos del XML asignado (sin persistencia)
     email.ts           # Para, CC y asunto editables (sin persistencia)
+    zip.ts             # estado del ZIP generado (sin persistencia)
+    pairing.ts         # emparejamiento entre documentos (sin persistencia)
   composables/
     useClipboard.ts    # copiar con respaldo para contextos no seguros
   components/
@@ -98,12 +107,15 @@ src/
     SlotChecklist.vue  # avance + lista de documentos
     SlotItem.vue       # un documento (archivos y marca manual)
     EmailForm.vue      # Para / CC / asunto editables y mailto de respaldo
+    PairingPanel.vue   # grupos OC ↔ remisión, conteos y emparejar por orden
+    ZipSummary.vue     # resumen previo del ZIP y colisiones
+    ZipActions.vue     # generar, descargar y abrir Gmail
   assets/styles/       # CSS global con variables (claro/oscuro)
 public/                # íconos PWA y favicon
 scripts/               # generador de íconos (sin dependencias)
 ```
 
-## Uso (Hitos 3 a 8)
+## Uso (Hitos 3 a 9)
 
 1. Elige un cliente en el desplegable. Se cargan sus documentos y sus datos
    de correo.
@@ -118,31 +130,37 @@ scripts/               # generador de íconos (sin dependencias)
    original** vuelve al nombre con el que llegó el archivo.
 5. En **¿Qué documento es?** asigna el archivo al documento que corresponda.
    Los que aún no clasificas quedan en **Sin asignar**.
-6. Asigna el **XML de la factura** a su documento. La app muestra el **sufijo
+6. Si el perfil usa emparejamiento (OSSA), el panel **Emparejamiento de
+   documentos** agrupa las remisiones con su orden de compra. Elige la OC en
+   **Emparejar con** dentro de cada remisión, o usa **Emparejar por orden de
+   carga** para completar las parejas libres. La remisión toma el nombre
+   `Remision {nombre de la OC}` y lo actualiza si renombras la OC. Si los
+   conteos no coinciden, solo se muestra un aviso.
+7. Asigna el **XML de la factura** a su documento. La app muestra el **sufijo
    del UUID** en grande, el UUID completo, el RFC emisor y el RFC receptor, cada
    uno con su botón **Copiar**. El asunto y el nombre del ZIP se previsualizan
    con esos datos; sin XML se muestran las plantillas literales y el ZIP indica
    «Se calculará al cargar el XML».
-7. El checklist combina archivos y marcas manuales: un documento está listo si
+8. El checklist combina archivos y marcas manuales: un documento está listo si
    tiene al menos un archivo asignado o si lo marcaste a mano. Los avisos
    (slot simple con varios archivos, documentos faltantes, nombres repetidos,
    total mayor a 25 MB) **nunca bloquean**. Si dos nombres finales coinciden,
    cada tarjeta ofrece **Agregar sufijo (2)** para el siguiente número libre.
-8. En **Correo**, revisa o edita **Para**, **CC** y **Asunto**. Puedes escribir
+9. En **Correo**, revisa o edita **Para**, **CC** y **Asunto**. Puedes escribir
    varios correos separados por coma, espacio o punto y coma, pegarlos juntos o
    quitarlos con la × de cada chip. Los inválidos se quedan en el campo para
    corregirlos. El asunto se completa con el XML; si lo cambias a mano, ya no se
    sobrescribe. Usa **Copiar** para llevarte los datos a Gmail o **Abrir Gmail
    con el correo listo**.
-9. Revisa el **resumen del ZIP**: nombres finales, tamaño total y advertencias.
-   Puedes desmarcar **Incluir en el ZIP** en cualquier archivo. Si hay nombres
-   repetidos, aplica el sufijo `(2)`, `(3)`… desde el mismo resumen. Toca
-   **Generar ZIP** y luego **Descargar ZIP**.
-10. Abre Gmail con **Abrir Gmail con el correo listo** y adjunta el ZIP
+10. Revisa el **resumen del ZIP**: nombres finales, tamaño total y advertencias.
+    Puedes desmarcar **Incluir en el ZIP** en cualquier archivo. Si hay nombres
+    repetidos, aplica el sufijo `(2)`, `(3)`… desde el mismo resumen. Toca
+    **Generar ZIP** y luego **Descargar ZIP**.
+11. Abre Gmail con **Abrir Gmail con el correo listo** y adjunta el ZIP
     descargado con el clip (Adjuntar archivo) desde Descargas.
-11. Si cambias de cliente con archivos o marcas, la app pide confirmación y
-    reinicia el checklist, el área de trabajo, los datos del XML y el correo
-    editado.
+12. Si cambias de cliente con archivos o marcas, la app pide confirmación y
+    reinicia el checklist, el área de trabajo, los datos del XML, el
+    emparejamiento y el correo editado.
 
 > Nada se guarda en el teléfono: al recargar la app se empieza de cero. Los
 > archivos no se suben a ningún servidor.
@@ -349,3 +367,20 @@ repositorio.
 - **Estado del ZIP**: `idle | generating | ready | stale | error` con una firma
   del contenido; cualquier cambio deja el ZIP desactualizado y hay que
   regenerarlo. Sin persistencia.
+
+## Decisiones del Hito 9
+
+- **Emparejamiento genérico**: el JSON decide qué documento se empareja con
+  cuál (`pairsWith`) y cómo se nombra (`autoRenameTemplate` con
+  `{pairedBaseName}`). El código no conoce a OSSA; un perfil sin esos campos se
+  comporta igual que antes.
+- **Nombre derivado**: `finalNameOf(file, autoBaseName?)` es la única forma de
+  calcular el nombre final. El archivo solo guarda `pairedWithFileId` y
+  `pairingOrder`; la base original nunca se sobrescribe, así que desemparejar
+  devuelve el nombre propio. Renombrar a mano conserva la pareja pero deja de
+  seguir a la OC, y **Usar nombre automático** lo reactiva.
+- **Permisivo**: N órdenes y M remisiones con conteos distintos, una OC con
+  varias remisiones (`(2)`, `(3)`…) o remisiones sin pareja solo generan
+  avisos. Las colisiones de nombres siguen bloqueando el ZIP.
+- **ZIP al día**: el emparejamiento y los nombres automáticos entran en la
+  firma del ZIP, de modo que cualquier cambio lo deja `stale`.
