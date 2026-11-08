@@ -51,7 +51,7 @@ Un solo carril vertical, tarjetas grandes, botones táctiles (mín. 44 px), bot�
    - Si es imagen: activar **"Convertir a PDF"** (a elección, por archivo).
 5. **Datos del XML** (ver sección 8): al asignar/cargar el XML, la app extrae y muestra datos con botones de copiar.
 6. **Correo** (ver sección 9): destinatarios, CC y asunto precargados desde el perfil, **siempre editables**.
-7. **Generar ZIP** (ver sección 10): descargar y/o compartir.
+7. **Generar ZIP** (ver sección 10): descargar el ZIP y abrir Gmail con el correo listo (`mailto:`); el usuario adjunta el ZIP manualmente desde Descargas.
 
 ## 5. Clientes (datos a cargar en el JSON)
 
@@ -188,7 +188,7 @@ Reglas del esquema:
   - Un desplegable/chips de **sugerencias** tomadas de `renameSuggestions` del JSON: `FIRMA REM`, `FIRMA FAC`, `FIRMA OC`, `REMISION` (el usuario puede agregar más editando el JSON).
   - Elegir una sugerencia rellena el campo, que sigue siendo editable.
 - La **extensión se conserva automáticamente** y no es editable por accidente (si se convierte imagen→PDF, la extensión pasa a `.pdf`).
-- Validaciones: sin caracteres inválidos para nombres de archivo (`/ \ : * ? " < > |`), sin nombres vacíos, sin colisiones dentro del ZIP (si hay duplicado, avisar y sugerir sufijo `(2)`, `(3)`…; no sobrescribir en silencio).
+- Validaciones: sin caracteres inválidos para nombres de archivo (`/ \ : * ? " < > |`), sin nombres vacíos, sin colisiones dentro del ZIP (si hay duplicado, avisar y sugerir sufijo `(2)`, `(3)`…; no sobrescribir en silencio). Las colisiones **bloquean la generación del ZIP** hasta que se resuelvan.
 - Aplicar las reglas de emparejamiento automático de la sección 5.2 cuando corresponda.
 
 ## 8. Lectura del XML (CFDI)
@@ -203,16 +203,16 @@ Al cargar/asignar el XML (slot con `isCfdiSource`), parsear con `DOMParser` y ex
 Notas de implementación:
 - Resolver nodos por **namespace/localName** (`getElementsByTagNameNS` con `*` o comparando `localName`) en vez de depender del prefijo textual, ya que los prefijos pueden variar.
 - Manejar errores: XML inválido, sin timbre, UUID sin guiones (usar el UUID completo y avisar), múltiples complementos. Mostrar mensajes claros en español.
-- Mostrar en la UI, con **botón de copiar individual** (Clipboard API con fallback): `uuidSuffix` (destacado), UUID completo, RFC Emisor y RFC Receptor. El `uuidSuffix` debe quedar muy visible y fácil de copiar (se pega manualmente en el asunto de Gmail si el compartir no lo prellena).
+- Mostrar en la UI, con **botón de copiar individual** (Clipboard API con fallback): `uuidSuffix` (destacado), UUID completo, RFC Emisor y RFC Receptor. El `uuidSuffix` debe quedar muy visible y fácil de copiar (se pega manualmente en el asunto de Gmail si el `mailto:` no lo prellena).
 - Si el usuario carga otro XML, recalcular todo. Si se quita el XML, el ZIP usará un nombre de respaldo claro (p. ej. `paquete.zip`) y se avisará.
 
 ## 9. Correo
 
 - Mostrar campos **Para** (uno o varios), **CC** (uno o varios) y **Asunto**, precargados del perfil y **siempre editables**. Soportar múltiples destinatarios (chips o separados por coma/espacio, con validación básica de formato).
 - El asunto se calcula con la plantilla (`BARLET - {uuidSuffix}`) en cuanto hay XML; si el usuario lo edita a mano, **no sobrescribirlo** después.
-- Botones de **copiar** para Para, CC y Asunto (porque el menú de compartir de Android normalmente no rellena destinatarios en Gmail).
+- Botones de **copiar** para Para, CC y Asunto (porque Gmail no siempre rellena los destinatarios al abrir un `mailto:`).
 - Cuerpo: vacío (solo el ZIP).
-- Plan B de envío: botón que abre un `mailto:` con destinatarios, CC y asunto codificados (`encodeURIComponent`); el usuario adjunta el ZIP descargado a mano. No depender de `mailto:` para adjuntos.
+- Salida de envío: botón **«Abrir Gmail con el correo listo»** que abre un `mailto:` con destinatarios, CC y asunto codificados (`encodeURIComponent`); el usuario adjunta el ZIP descargado a mano. No depender de `mailto:` para adjuntos.
 
 ## 10. Generación del ZIP
 
@@ -220,10 +220,12 @@ Notas de implementación:
 - Si un archivo imagen se **convirtió a PDF**, en el ZIP va **solo el PDF**; la imagen original **no debe aparecer** en el ZIP (sin rastro).
 - Nombre del ZIP: `{uuidSuffix}.zip`.
 - Usar `fflate`; nivel 0 (store) para PDF/JPEG/PNG; no bloquear la UI (procesar de forma asíncrona, mostrar progreso, procesar archivos de uno en uno para cuidar memoria en el A33).
-- Mostrar un **resumen previo**: lista final de archivos con nombres definitivos, tamaño total y advertencias (faltantes del checklist, colisiones, tamaño > ~25 MB límite de adjuntos de Gmail).
+- Mostrar un **resumen previo**: lista final de archivos con nombres definitivos, tamaño total y advertencias (faltantes del checklist, emparejamientos incompletos, tamaño > ~25 MB límite de adjuntos de Gmail). Las colisiones de nombres **bloquean** la generación; el resto solo advierte.
+- El **ZIP se invalida automáticamente** (`stale`) cuando cambia cualquier cosa que afecte al paquete: archivos, nombres finales, inclusiones, emparejamientos, nombre del ZIP o cliente. Hay que regenerarlo.
+- **«Deshacer conversión» sigue disponible después de generar** el ZIP; al usarlo, el ZIP queda desactualizado en lugar de bloquear la acción.
 - **Dos salidas, siempre visibles y claras:**
   1. **Descargar ZIP** (obligatorio, siempre disponible; el usuario debe poder guardar el ZIP en el teléfono). Descarga con `<a download>` + `URL.createObjectURL` y liberar la URL después (`revokeObjectURL`).
-  2. **Compartir** con la Web Share API: `navigator.canShare({ files: [zipFile] })` antes de llamar a `navigator.share({ files, title: asunto })`. Debe dispararse desde un gesto del usuario y requiere HTTPS. El usuario elegirá Gmail en el menú. Si `canShare` falla o el usuario cancela, no mostrar error alarmante; ofrecer descarga + `mailto:`.
+  2. **Abrir Gmail con el correo listo**: `mailto:` con Para, CC y asunto ya codificados; el usuario adjunta el ZIP descargado manualmente con el clip desde Descargas. No se usa la Web Share API (Chrome en Android no comparte archivos ZIP de forma fiable).
 - Tipo MIME del ZIP: `application/zip`.
 
 ## 11. Conversión imagen → PDF
@@ -233,7 +235,7 @@ Notas de implementación:
 - Antes de crear el PDF, **reducir** imágenes grandes (p. ej. lado largo máx. ~2000 px, calidad JPEG ~0.8; parametrizable en una constante) para controlar el peso (fotos de cámara pesan mucho).
 - Resultado: un PDF de una página por imagen. El nombre conserva la base del nombre (o el nombre editado) con extensión `.pdf`.
 - Al convertir, **reemplazar** el archivo original en el área de trabajo por el PDF (la imagen ya no existe para el ZIP).
-- Permitir deshacer la conversión antes de generar el ZIP (volver a la imagen original) mientras no se haya generado.
+- Permitir **deshacer la conversión siempre** (volver a la imagen original), incluso después de generar el ZIP. Si ya se generó, el ZIP queda **desactualizado** y pide regenerarse; no se bloquea la acción.
 
 ## 12. PWA y móvil
 
@@ -252,8 +254,8 @@ src/
   data/clients.json
   types/            # tipos TS: Client, DocumentSlot, WorkFile, CfdiInfo...
   stores/           # Pinia: workspace (archivos, asignaciones), session (cliente actual)
-  services/         # cfdi.ts (parse XML), zip.ts, pdf.ts (imagen->PDF), share.ts, naming.ts, validation.ts
-  composables/      # useClipboard, useFilePicker, useShare...
+  services/         # cfdi.ts (parse XML), zip.ts, zipPlan.ts, pairing.ts, pdf.ts (imagen->PDF), naming.ts, validation.ts
+  composables/      # useClipboard, useFilePicker...
   components/       # ClientSelect, FileCard, SlotChecklist, RenameField, PairingSelect, CfdiInfoPanel, EmailForm, ZipActions, SatHelper
   assets/
 public/             # íconos PWA
@@ -261,6 +263,8 @@ README.md           # en español: uso, cómo editar clients.json, despliegue
 ```
 
 ## 14. Plan de trabajo incremental (el usuario prefiere avanzar paso a paso)
+
+> **Fuente de verdad del avance:** `docs/PROGRESS.md`. Describe qué está implementado y verificado. Si algo en este documento contradice a `PROGRESS.md` sobre lo ya implementado, manda `PROGRESS.md`.
 
 Trabaja por hitos pequeños y reporta al terminar cada uno (qué se hizo, cómo probarlo). No avances al siguiente hito sin que el actual compile y funcione.
 
@@ -271,7 +275,7 @@ Trabaja por hitos pequeños y reporta al terminar cada uno (qué se hizo, cómo 
 5. **Hito 5 — Lectura de XML** (UUID, RFC emisor/receptor, `uuidSuffix`) con botones de copiar.
 6. **Hito 6 — Conversión imagen→PDF** (reducción, reemplazo, deshacer).
 7. **Hito 7 — Correo editable** (Para/CC/Asunto, múltiples destinatarios, copiar, `mailto:`).
-8. **Hito 8 — Generación de ZIP** (descargar + compartir con Web Share y fallbacks).
+8. **Hito 8 — Generación de ZIP** (descargar + «Abrir Gmail con el correo listo»; el ZIP se adjunta a mano).
 9. **Hito 9 — OSSA: emparejamiento OC↔remisión** con renombrado automático reactivo.
 10. **Hito 10 — Ayuda SAT para JRC** (enlace + datos copiables).
 11. **Hito 11 — Pulido PWA, pruebas en dispositivo, README, despliegue.**
@@ -281,7 +285,9 @@ Trabaja por hitos pequeños y reporta al terminar cada uno (qué se hizo, cómo 
 - Con el perfil **Pipas Ledesma**: subo factura, XML, OC y remisión (imagen); convierto la remisión a PDF; renombro con una sugerencia; la app me da el sufijo del UUID, el asunto `BARLET - ZZZZZZ`, y genero `ZZZZZZ.zip` con 4 archivos y **sin** la imagen original.
 - Con **OSSA**: subo 8 OCs y 8 remisiones; empareja cada remisión con su OC y los nombres pasan a `Remision <nombre de la OC>`; si dejo 7 remisiones, solo hay aviso; si una OC tiene 2 remisiones no hay error.
 - Con **JRC**: se muestra el acceso al portal del SAT y los datos RFC emisor/receptor/UUID copiables; puedo subir la consulta descargada y marcar todo el checklist.
-- El ZIP se puede **descargar siempre**; en el Galaxy A33 (Chrome) el botón **Compartir** abre el menú del sistema con el ZIP y puedo elegir Gmail.
+- El ZIP se puede **descargar siempre**; después, **«Abrir Gmail con el correo listo»** abre Gmail con Para, CC y asunto, y el ZIP descargado se adjunta manualmente desde Descargas. No hay botón Compartir.
+- Si cambia cualquier dato del paquete, el ZIP queda **desactualizado** y se pide regenerar; las **colisiones de nombres bloquean** la generación hasta resolverlas.
+- **«Deshacer conversión»** sigue disponible después de generar el ZIP.
 - Cambiar los correos/asunto en pantalla nunca se pierde por recálculos automáticos.
 - Agregar un cliente nuevo = solo editar `clients.json`.
 - La app es usable con una mano, en pantalla de ~360 px, sin scroll horizontal.
