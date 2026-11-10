@@ -1,6 +1,6 @@
 # AGENTS.md — Empaquetador de entregas (PWA mobile-first, Vue 3, sin backend)
 
-> **Estado del proyecto:** los hitos 1 a 11 están completos. **`docs/PROGRESS.md` es la fuente de verdad** sobre lo implementado y verificado; si este documento contradice `PROGRESS.md`, manda `PROGRESS.md`. Las secciones de plan (hitos, criterios de aceptación y fuera de alcance) se conservan como contexto histórico.
+> **Estado del proyecto:** los hitos 1 a 11 y el **Hito 12A** (refactor visual en pantalla principal y paneles) están completos; el **Hito 12B** queda pendiente y no se ha iniciado. **`docs/PROGRESS.md` es la fuente de verdad** sobre lo implementado y verificado; si este documento contradice `PROGRESS.md`, manda `PROGRESS.md`. Las secciones de plan (hitos, criterios de aceptación y fuera de alcance) se conservan como contexto histórico.
 >
 > Documento de contexto e instrucciones para un agente de IA (OpenCode). Léelo COMPLETO antes de escribir código. Nada de lo descrito aquí es opcional salvo que se indique. Si algo es ambiguo, NO inventes: deja un `TODO` documentado y continúa con la opción más simple y reversible.
 
@@ -40,20 +40,30 @@ Esto se hace a diario y cansa. Se construirá una **aplicación web instalable (
 | Vista previa PDF | Abrir con `URL.createObjectURL` en nueva pestaña/visor del sistema (opción simple); `pdfjs-dist` solo si se justifica. | Evitar dependencias pesadas si no hacen falta. |
 | Reducción de imágenes | Canvas nativo (`createImageBitmap` + `canvas.toBlob`) | Para controlar peso antes de convertir a PDF. |
 
-## 4. Flujo de usuario (pantalla única tipo "wizard vertical")
+## 4. Flujo de usuario (pantalla principal compacta + paneles)
 
-Un solo carril vertical, tarjetas grandes, botones táctiles (mín. 44 px), botón de acción fijo abajo. Sin tablas, sin arrastrar y soltar.
+Una pantalla principal corta y enfocada en el trabajo del día, con los detalles operativos en **paneles reutilizables tipo hoja inferior** (BottomSheet). Objetivos táctiles de al menos 44 px. Sin tablas ni arrastrar y soltar.
 
-1. **Elegir cliente** (desplegable). Al elegir, se carga su perfil: checklist de documentos, correos y asunto.
-2. **Cargar archivos.** Selector de archivos del sistema (`<input type="file" multiple>`, y opción de cámara para imágenes). Los archivos se agregan a un "área de trabajo" y aparecen como tarjetas con miniatura/ícono, nombre, tipo y tamaño.
-3. **Checklist de documentos** (manual): cada documento requerido del perfil es un **espacio (slot)**. El usuario **asigna manualmente** cada archivo subido a su slot (la app no puede saber qué es cada archivo). Los slots pueden quedar vacíos; el checklist muestra qué falta, pero **no bloquea** (solo advierte).
-4. **Por archivo, el usuario puede:**
-   - Ver el archivo (miniatura si es imagen; abrir si es PDF).
-   - **Renombrar** (modo mixto, ver sección 7).
-   - Si es imagen: activar **"Convertir a PDF"** (a elección, por archivo).
-5. **Datos del XML** (ver sección 8): al asignar/cargar el XML, la app extrae y muestra datos con botones de copiar.
-6. **Correo** (ver sección 9): destinatarios, CC y asunto precargados desde el perfil, **siempre editables**.
-7. **Generar ZIP** (ver sección 10): descargar el ZIP y abrir Gmail con el correo listo (`mailto:`); el usuario adjunta el ZIP manualmente desde Descargas.
+De arriba hacia abajo, la pantalla principal tiene:
+
+1. **Encabezado compacto:** nombre de la app, selector de cliente y botón **Menú**. Al elegir cliente se carga su perfil (documentos, correos y asunto); si hay trabajo en curso, se pide la confirmación nativa de siempre.
+2. **Franja de progreso** de una línea («X de Y documentos listos», faltantes y bloqueos) que abre el panel **Documentos**.
+3. **Acciones de carga:** **Agregar archivos** (`<input type="file" multiple>`) y **Tomar foto** (`capture="environment"`). Los archivos aparecen en la lista agrupados como siempre (**Sin asignar** / **Asignados**) con miniatura o ícono, nombre, tipo y tamaño.
+4. **Chips de herramientas:** **Documentos**, **Correo** (`Para N · CC N`), **Datos del XML** o **XML y SAT**, **Resumen del ZIP** e **Emparejar** solo si el perfil declara `pairsWith`. Cada chip resume su estado con insignias (faltantes, avisos ámbar, bloqueos rojos). Los perfiles con `showSatHelper` usan un único panel **XML y SAT**, sin duplicar los campos del UUID ni los RFC.
+5. **Línea de aviso crítico:** si el ZIP está bloqueado, un solo renglón con **Revisar** que abre el panel **Resumen del ZIP**.
+6. **Barra fija inferior:** acción primaria alterna **Generar ZIP** / **Descargar ZIP**, acción secundaria **Abrir Gmail con el correo listo** y una línea de estado del paquete (listo, desactualizado, bloqueado). No hay botón Compartir.
+7. **Menú:** **Empezar de nuevo** (misma confirmación nativa), avisos de configuración con contador e insignia, búsqueda de actualización de la app con su versión, y **Cómo se usa** en 4–5 pasos (incluye la nota de privacidad).
+
+Dentro de los paneles se conservan todas las funciones ya descritas en las secciones siguientes:
+
+- **Documentos** (manual): cada documento del perfil es un **espacio (slot)**; el usuario **asigna manualmente** cada archivo (la app no adivina qué es). Los slots pueden quedar vacíos: el checklist muestra qué falta, pero **no bloquea**.
+- **Por archivo:** ver (miniatura o abrir PDF), **renombrar** (sección 7) y, si es imagen, **Convertir a PDF** por archivo (sección 11).
+- **Datos del XML** o **XML y SAT** (secciones 8 y 10): datos extraídos con botones de copiar.
+- **Correo** (sección 9): destinatarios, CC y asunto precargados, **siempre editables**.
+- **Resumen del ZIP** (sección 10): archivos incluidos, advertencias, bloqueos y botones de sufijo; **Generar/Descargar** y **Abrir Gmail** viven en la barra fija.
+- **Emparejar** (sección 5.2): solo para perfiles con `pairsWith`.
+
+Los paneles miden como máximo **92 dvh**, tienen scroll interno, título y **Cerrar** (≥44 px), scrim, foco, `Escape`, cierre con el gesto/tecla Atrás de Android y bloqueo del scroll de fondo. Solo hay un panel abierto a la vez y el borrador del correo se conserva al cambiar de panel; al cambiar de cliente los paneles se cierran y el estado visual se reinicia con «Empezar de nuevo».
 
 ## 5. Clientes (datos a cargar en el JSON)
 
