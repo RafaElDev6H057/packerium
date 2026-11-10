@@ -10,12 +10,14 @@ La app está pensada para usarse casi siempre desde un **Samsung Galaxy A33**
 
 ## Estado
 
-Los hitos 1 a 11 y el refactor visual 12A + 12B están completos. El detalle
-verificado, las decisiones técnicas y los pendientes viven en
+Los hitos 1 a 11, el **Hito 8.1** (retiro de Compartir) y el refactor visual
+12A + 12B están completos. El refactor se fusionó a `main` en el merge
+`4516d6c`; el commit vigente de `main` es `31713d9`. El detalle verificado, las
+decisiones técnicas y los pendientes viven en
 [`docs/PROGRESS.md`](docs/PROGRESS.md), que es la fuente de verdad del proyecto.
 
 - Hitos 1–8: estructura, clientes, checklist, archivos, renombrado, CFDI,
-  conversión a PDF, correo editable y ZIP.
+  conversión a PDF, correo editable y ZIP (Compartir retirado en 8.1).
 - Hito 9: emparejamiento OC ↔ remisión.
 - Hito 10: ayuda para la consulta del SAT.
 - Hito 11: actualización de PWA con aviso, protección contra pérdida de
@@ -28,15 +30,18 @@ verificado, las decisiones técnicas y los pendientes viven en
 - Los archivos se leen con las APIs del navegador y se procesan en memoria.
 - No se suben a ningún servidor, no se usa `localStorage` como fuente de verdad
   y no se envía telemetría.
-- Las pruebas usan fixtures ficticios. No agregues facturas, XML ni correos
-  reales al repositorio.
+- Las pruebas y esta documentación usan fixtures y correos ficticios. Los
+  correos de contacto reales de cada cliente viven solo en
+  `src/data/clients.json`; el repositorio es privado y la app es de uso
+  personal. No agregues facturas ni XML reales al repositorio.
 
 ## Requisitos
 
 - Node.js **20.19+** (probado con Node 24).
 - npm 10+.
-- Para instalar la PWA: Chrome en Android y HTTPS (Vercel, Netlify, GitHub Pages
-  o cualquier hosting estático con TLS).
+- Para instalar la PWA: Chrome en Android y HTTPS (Vercel recomendado; también
+  funciona en Netlify, Cloudflare Pages, GitHub Pages o cualquier hosting
+  estático con TLS).
 
 ## Comandos
 
@@ -55,9 +60,9 @@ npm run icons     # regenerar los íconos PNG de public/
 
 ### 1. Elegir cliente
 
-Abre la app y elige el perfil en **Cliente**. Se cargan sus documentos, sus
-correos y su asunto. Si cambias de cliente con archivos o marcas, la app pide
-confirmación porque reinicia la entrega.
+Abre la app y elige el perfil en el **selector de cliente del encabezado**. Se
+cargan sus documentos, sus correos y su asunto. Si cambias de cliente con
+archivos o marcas, la app pide confirmación porque reinicia la entrega.
 
 ### 2. Cargar archivos
 
@@ -289,9 +294,10 @@ Reglas:
 - `pairsWith`: clave del documento con el que se empareja (por ejemplo `"oc"`).
   Requiere `autoRenameTemplate`, por ejemplo `"Remision {pairedBaseName}"`.
 
-> Los correos de **OSSA**, **Dicom** y **JRC** vienen vacíos (`[]`) a propósito:
-> agrégalos en `src/data/clients.json` cuando los tengas. Pipas Ledesma ya
-> incluye destinatarios de ejemplo.
+> El `src/data/clients.json` real ya incluye los correos de contacto de todos
+> los clientes (OSSA, Dicom, JRC y Pipas Ledesma). Esta documentación y los
+> ejemplos usan direcciones ficticias; no copies correos reales a los documentos
+> ni a las pruebas. El repositorio es privado y la app es de uso personal.
 
 ## Despliegue en Vercel (raíz del dominio)
 
@@ -354,25 +360,32 @@ raíz no lo uses.
 - **Sin backend ni historial.** No hay cuentas, base de datos ni registro de
   envíos.
 - **Verificación en dispositivo.** La lógica está cubierta por pruebas
-  unitarias, pero la instalación real de la PWA, la actualización en Vercel y el
-  flujo completo con fotos reales en el Galaxy A33 deben probarse a mano.
+  unitarias. **Verificado por el usuario en el Galaxy A33 (reporte manual, 9 de
+  noviembre de 2026):** emparejamiento OC ↔ remisión, ayuda SAT (enlace, datos
+  copiables y asignación del PDF), paneles/menú/chips/tarjetas compactas y el
+  flujo Generar ZIP → Descargar → Abrir Gmail con Para, CC y asunto. Siguen
+  pendientes de probar la instalación real de la PWA, el modo sin conexión, la
+  actualización en Vercel, el rendimiento con 8 + 8 archivos pesados, la
+  conversión de fotos reales de cámara, HEIC y el captcha del SAT.
 
 ## Estructura del proyecto
 
 ```
 src/
   main.ts                 # arranque de Vue, Pinia y manejo global de errores
-  App.vue                 # shell de la app y avisos globales
+  App.vue                 # shell de la app, pantalla y paneles
   data/clients.json       # perfiles de cliente (fuente de verdad)
+  config/                 # constantes de conversión imagen → PDF
   types/                  # tipos de cliente, checklist, archivos, CFDI, pairing
   services/               # lógica pura: validación, CFDI, nombres, ZIP, PDF…
-  stores/                 # Pinia: sesión, archivos, CFDI, correo, ZIP, avisos
-  composables/            # portapapeles, PWA y protección de trabajo
-  components/             # tarjetas, checklist, correo, ZIP, SAT, avisos
+  stores/                 # Pinia: sesión, archivos, CFDI, correo, ZIP, pairing, avisos, UI
+  composables/            # portapapeles, PWA, protección de trabajo y paneles
+  components/             # tarjetas, checklist, correo, ZIP, SAT, menú y avisos
   assets/styles/main.css  # CSS propio con variables (claro/oscuro)
 public/                   # íconos PWA y favicon
 scripts/                  # generador de íconos
 docs/PROGRESS.md          # estado verificado, decisiones y pendientes
+docs/UI-MIGRACION.md      # inventario del refactor visual 12A/12B
 ```
 
 ## Verificación
