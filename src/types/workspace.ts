@@ -68,6 +68,17 @@ export interface WorkFile {
   /** `key` del documento asignado; `null` significa «sin asignar». */
   slotKey: string | null
   /**
+   * Indica si la asignación actual la hizo la app (Hito 13), no el usuario.
+   * Sirve para mostrar la insignia «Auto» y para recordar el opt-out.
+   */
+  autoAssigned: boolean
+  /**
+   * El usuario desasignó o reasignó a mano un archivo que había sido
+   * auto-asignado. La app ya no vuelve a tocarlo. Se limpia al quitar el
+   * archivo o reiniciar el área de trabajo.
+   */
+  autoAssignOptOut: boolean
+  /**
    * Indica si el archivo entra al ZIP (Hito 8). Por defecto `true`, esté
    * asignado o no. Vive solo en memoria.
    */

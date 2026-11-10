@@ -2,6 +2,7 @@
 import { computed } from 'vue'
 
 import AppMenu from '@/components/AppMenu.vue'
+import AppNotice from '@/components/AppNotice.vue'
 import BottomSheet from '@/components/BottomSheet.vue'
 import CfdiInfoPanel from '@/components/CfdiInfoPanel.vue'
 import ClientSelect from '@/components/ClientSelect.vue'
@@ -142,6 +143,7 @@ function openZipPanel(): void {
 
     <div class="app-notices" aria-label="Avisos de la aplicación">
       <GlobalErrorNotice />
+      <AppNotice />
       <PwaUpdateNotice />
     </div>
 

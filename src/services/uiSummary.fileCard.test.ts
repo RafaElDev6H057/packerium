@@ -81,6 +81,14 @@ describe('buildFileBadges', () => {
     ])
   })
 
+  it('marca la asignación automática con la insignia «Auto»', () => {
+    const badges = buildFileBadges(badgeInput({ autoAssigned: true }))
+
+    expect(badges).toEqual([
+      { id: 'auto-assigned', label: 'Auto', tone: 'info' },
+    ])
+  })
+
   it('distingue el nombre automático simple del que lleva sufijo', () => {
     const simple = buildFileBadges(badgeInput({ autoName: true }))
     const suffixed = buildFileBadges(

@@ -135,12 +135,20 @@ export const useWorkspaceStore = defineStore('workspace', () => {
   /**
    * Asigna un archivo a un documento. `null` lo deja «sin asignar».
    *
+   * `origin` distingue la asignación manual (la del usuario) de la automática
+   * del Hito 13. Si el usuario desasigna o reasigna un archivo que había sido
+   * auto-asignado, se marca `autoAssignOptOut` para no volver a tocarlo.
+   *
    * Si el archivo cambia de documento, se rompen los emparejamientos que lo
    * involucran: el propio y los de las remisiones que apuntaban a esta OC. En
    * los nombres automáticos se vuelve a la base original; el nombre manual se
    * conserva intacto.
    */
-  function assignFile(id: string, slotKey: string | null): void {
+  function assignFile(
+    id: string,
+    slotKey: string | null,
+    origin: 'manual' | 'auto' = 'manual',
+  ): void {
     const target = files.value.find((candidate) => candidate.id === id)
     if (!target) {
       return
@@ -163,6 +171,11 @@ export const useWorkspaceStore = defineStore('workspace', () => {
           pairedWithFileId: null,
           pairingOrder: null,
           nameOrigin: detachedNameOrigin(file),
+          autoAssigned: origin === 'auto',
+          autoAssignOptOut:
+            origin === 'manual' && file.autoAssigned
+              ? true
+              : file.autoAssignOptOut,
         }
       }
 

@@ -279,6 +279,7 @@ export type FileBadgeId =
   | 'collision'
   | 'heic'
   | 'converted'
+  | 'auto-assigned'
   | 'auto-name'
   | 'excluded'
 
@@ -296,6 +297,8 @@ export interface FileBadgeInput {
   assigned: boolean
   /** El archivo actual es un PDF generado desde una imagen. */
   converted: boolean
+  /** La asignación la hizo la app (XML o factura por UUID, Hito 13). */
+  autoAssigned?: boolean
   /** El nombre final coincide con el de otro archivo del paquete. */
   hasNameCollision: boolean
   /** El nombre se deriva del emparejamiento (Hito 9). */
@@ -329,6 +332,9 @@ export function buildFileBadges(input: FileBadgeInput): FileBadge[] {
   }
   if (input.converted) {
     badges.push({ id: 'converted', label: 'Convertido a PDF', tone: 'ready' })
+  }
+  if (input.autoAssigned) {
+    badges.push({ id: 'auto-assigned', label: 'Auto', tone: 'info' })
   }
   if (input.autoName) {
     badges.push({

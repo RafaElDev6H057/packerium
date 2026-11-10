@@ -9,6 +9,11 @@
 > `src/services`, `src/stores` (salvo el nuevo `stores/ui.ts`, visual, y las
 > funciones puras de presentación en `services/uiSummary.ts`), nombres finales,
 > validaciones, emparejamiento, `mailto:`, PWA ni `clients.json`.
+>
+> **Estado:** 12A y 12B se fusionaron a `main` en el merge `4516d6c`. Después,
+> `f8b05e9` cambió únicamente las direcciones de correo de
+> `src/data/clients.json` y `31713d9` desacopló las pruebas de esos valores; no
+> son cambios del refactor visual.
 
 ## 1. Estructura nueva de la pantalla principal
 
@@ -225,10 +230,13 @@ flujo y sin bloquear (sin cambios).
 ## 5. Lo que no cambia (comprobación)
 
 - `src/services/*` y `src/stores/*` existentes: sin cambios de lógica; solo se
-  agregaron funciones puras de presentación en `services/uiSummary.ts`.
-- `src/data/clients.json`: sin cambios.
+  agregaron funciones puras de presentación en `services/uiSummary.ts` y el
+  estado visual `stores/ui.ts`.
+- `src/data/clients.json`: sin cambios en el refactor; el cambio posterior de
+  correos (`f8b05e9`) es independiente.
 - Reglas de nombres, colisiones, emparejamiento, CFDI, correo, ZIP y PWA:
   intactas.
-- Las 270 pruebas existentes: intactas y en verde (283 en total con las 13
-  nuevas de la tarjeta).
+- Las 270 pruebas existentes al cerrar 12A: intactas y en verde. Al cerrar 12B
+  eran **283 pruebas en 25 archivos** (270 existentes + 13 nuevas de la tarjeta).
+  El estado vigente de `main` es **283 pruebas en 25 archivos**.
 - Sin dependencias nuevas y sin `localStorage`.

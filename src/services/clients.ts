@@ -10,6 +10,10 @@ export function resolveClient(
 ): ResolvedClient {
   return {
     ...client,
+    documents: client.documents.map((document) => ({
+      ...document,
+      matchCfdiUuid: document.matchCfdiUuid === true,
+    })),
     cc: client.cc ?? defaults.cc,
     subjectTemplate: client.subjectTemplate ?? defaults.subjectTemplate,
     body: client.body ?? defaults.body,

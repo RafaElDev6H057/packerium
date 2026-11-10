@@ -49,6 +49,11 @@ export interface DocumentDefinition {
   multiple: boolean
   /** Si es `true`, este documento es la fuente de datos del CFDI. */
   isCfdiSource: boolean
+  /**
+   * Si es `true`, este documento recibe el PDF cuyo nombre original coincide
+   * con el UUID del CFDI (Hito 13). Debe ser de tipo `pdf` y no múltiple.
+   */
+  matchCfdiUuid?: boolean
   /** `key` del documento con el que se empareja (por ejemplo, `oc`). */
   pairsWith?: string
   /** Plantilla del nombre automático, por ejemplo `Remision {pairedBaseName}`. */
