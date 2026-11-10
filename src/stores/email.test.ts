@@ -193,7 +193,7 @@ describe('useEmailStore', () => {
 
     session.selectClient('ossa')
 
-    expect(email.to).toEqual([])
+    expect(email.to).toEqual(session.currentClient?.to ?? [])
     expect(email.cc).toEqual(session.currentClient?.cc ?? [])
     expect(email.subject).toBe(session.currentClient?.subjectTemplate ?? '')
     expect(email.subjectEdited).toBe(false)

@@ -250,30 +250,77 @@ describe('parseClientsConfig', () => {
 
 describe('loadClientsConfig', () => {
   it('resuelve la herencia de defaults', () => {
-    const result = loadClientsConfig(rawConfig)
+    const result = loadClientsConfig({
+      version: 1,
+      defaults: {
+        cc: ['cc.default@ejemplo.test'],
+        subjectTemplate: 'ENTREGA - {uuidSuffix}',
+        body: 'Cuerpo por defecto',
+        zipNameTemplate: 'paquete-{uuidSuffix}',
+      },
+      renameSuggestions: ['REMISION'],
+      satVerifyUrl: 'https://verificacfdi.facturaelectronica.sat.gob.mx/',
+      clients: [
+        {
+          id: 'hereda',
+          name: 'Cliente que hereda',
+          to: ['cliente@ejemplo.test'],
+          documents: [{ key: 'factura', label: 'Factura' }],
+        },
+      ],
+    })
     if (!result.ok) {
       throw new Error(result.errors.join('\n'))
     }
 
-    const ossa = result.data.clients.find((client) => client.id === 'ossa')
-    expect(ossa).toMatchObject({
-      cc: ['yopongotambien@gmail.com'],
-      subjectTemplate: 'BARLET - {uuidSuffix}',
-      body: '',
-      zipNameTemplate: '{uuidSuffix}',
+    const client = result.data.clients.find((candidate) => candidate.id === 'hereda')
+    expect(client).toMatchObject({
+      cc: ['cc.default@ejemplo.test'],
+      subjectTemplate: 'ENTREGA - {uuidSuffix}',
+      body: 'Cuerpo por defecto',
+      zipNameTemplate: 'paquete-{uuidSuffix}',
       showSatHelper: false,
     })
   })
 
   it('respeta los valores propios del cliente', () => {
-    const result = loadClientsConfig(rawConfig)
+    const result = loadClientsConfig({
+      version: 1,
+      defaults: {
+        cc: ['cc.default@ejemplo.test'],
+        subjectTemplate: 'ENTREGA - {uuidSuffix}',
+        body: 'Cuerpo por defecto',
+        zipNameTemplate: 'paquete-{uuidSuffix}',
+      },
+      renameSuggestions: ['REMISION'],
+      satVerifyUrl: 'https://verificacfdi.facturaelectronica.sat.gob.mx/',
+      clients: [
+        {
+          id: 'propio',
+          name: 'Cliente con valores propios',
+          to: ['cliente@ejemplo.test'],
+          cc: ['cc.propio@ejemplo.test'],
+          subjectTemplate: 'PROPIO - {uuidSuffix}',
+          body: 'Cuerpo propio',
+          zipNameTemplate: 'propio-{uuidSuffix}',
+          showSatHelper: true,
+          documents: [{ key: 'factura', label: 'Factura' }],
+        },
+      ],
+    })
     if (!result.ok) {
       throw new Error(result.errors.join('\n'))
     }
 
-    const pipas = result.data.clients.find((client) => client.id === 'pipas-ledesma')
-    expect(pipas?.to).toEqual(['yolopongoeneljson@gmail.com'])
-    expect(pipas?.cc).toEqual(['yopongotambien@gmail.com'])
+    const client = result.data.clients.find((candidate) => candidate.id === 'propio')
+    expect(client).toMatchObject({
+      to: ['cliente@ejemplo.test'],
+      cc: ['cc.propio@ejemplo.test'],
+      subjectTemplate: 'PROPIO - {uuidSuffix}',
+      body: 'Cuerpo propio',
+      zipNameTemplate: 'propio-{uuidSuffix}',
+      showSatHelper: true,
+    })
   })
 
   it('marca la ayuda SAT solo en JRC', () => {
