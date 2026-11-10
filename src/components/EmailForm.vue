@@ -150,8 +150,7 @@ watch(
 </script>
 
 <template>
-  <section v-if="client" class="card email-form" aria-labelledby="email-title">
-    <h2 id="email-title" class="card__title">Correo</h2>
+  <section v-if="client" class="card email-form" aria-label="Correo">
     <p class="card__text">
       Datos precargados de <strong>{{ client.name }}</strong>. Puedes editar
       Para, CC y Asunto antes de enviar.

@@ -1,12 +1,12 @@
 # PROGRESS — Empaquetador de entregas
 
 > Seguimiento de los hitos de `AGENTS.md` (sección 14). Última revisión:
-> **7 de noviembre de 2026**, rama `main`, commit de código **`dd5e094`**
-> (Hito 11).
+> **9 de noviembre de 2026**, rama `ui-refactor`, commit de código
+> **`a20247e`** (Hito 12B).
 >
 > Este documento se **comprimió al cerrar el Hito 11**: los hitos 1–8 quedan
 > como resumen ejecutivo (el detalle completo está en el historial de Git); los
-> hitos 9–11 conservan el detalle técnico. Las decisiones, limitaciones y el
+> hitos 9–12B conservan el detalle técnico. Las decisiones, limitaciones y el
 > historial de commits se mantienen completos.
 >
 > Criterio: lo marcado como **Verificado** se comprobó en el repositorio o
@@ -28,9 +28,11 @@
 | 9 | OSSA: emparejamiento OC ↔ remisión | Completado |
 | 10 | Ayuda SAT para JRC | Completado |
 | 11 | Pulido PWA, robustez móvil, accesibilidad, documentación y despliegue | Completado |
+| 12A | Refactor visual: pantalla principal compacta y paneles tipo hoja inferior | Completado |
+| 12B | Segunda parte del refactor visual: tarjetas compactas y auditoría de repeticiones | Completado |
 
-**No quedan hitos de código pendientes.** Lo que falta es verificación en el
-dispositivo real y en producción (ver sección 11).
+**El refactor visual está completo.** No queda pendiente de código; lo que falta
+es verificación en el dispositivo real y en producción (ver sección 10).
 
 ### Verificación final (Hito 11)
 
@@ -68,6 +70,10 @@ dispositivo real y en producción (ver sección 11).
 | `b950eff` | Hito 10: ayuda SAT para JRC (6 archivos, +528/−1). |
 | `78f62da` | Documentación de los hitos 9–10. |
 | `dd5e094` | Hito 11: PWA con aviso de actualización y protección del trabajo (20 archivos, +673/−16). |
+| `4d00805` | Hito 12A: pantalla principal compacta y paneles tipo hoja inferior (17 archivos, +1751/−279). |
+| `20c640f` | Documentación del Hito 12A. |
+| `a20247e` | Hito 12B: tarjeta de archivo compacta y auditoría de repeticiones (13 archivos, +795/−377). |
+| `este commit` | Documentación del Hito 12B. |
 
 El commit de documentación del Hito 11 es el que contiene este archivo. No es
 posible verificar desde el historial si el Hito 1 se desarrolló antes de
@@ -501,7 +507,142 @@ Modificados: `vite.config.ts`, `index.html`, `src/main.ts`, `src/App.vue`,
   funcionamiento sin conexión en el dispositivo, conversión HEIC y flujo real
   del SAT: **No verificado** desde el repositorio.
 
-## 7. Decisiones técnicas vigentes
+## 7. Hito 12A — Pantalla principal compacta y paneles
+
+**Fecha:** 8 de noviembre de 2026. **Rama:** `ui-refactor`. **Commit del código:** `4d00805`.
+
+### Resultado funcional
+
+- La pantalla única tipo wizard se convirtió en una **pantalla principal corta**:
+  encabezado compacto (nombre, selector de cliente y **Menú**), franja de
+  progreso de una línea, acciones **Agregar archivos** / **Tomar foto**, lista de
+  archivos agrupada como antes y fila de chips de herramientas.
+- Los detalles operativos se movieron a **paneles reutilizables tipo hoja
+  inferior** (`BottomSheet`): **Documentos**, **Correo**, **Datos del XML** o
+  **XML y SAT**, **Resumen del ZIP**, **Emparejar** (solo con `pairsWith`) y
+  **Menú**. La barra fija conserva **Generar/Descargar ZIP**, **Abrir Gmail** y
+  una línea de estado.
+- Los chips resumen `Para N · CC N`, el XML faltante, los documentos listos y los
+  bloqueos/advertencias del ZIP con insignias roja/ámbar. Un aviso crítico de una
+  línea con **Revisar** abre el resumen cuando el ZIP está bloqueado.
+- **XML y SAT** se combinó en un solo panel para JRC; `SatHelper` oculta sus
+  campos de UUID/RFC (`showFields=false`) porque `CfdiInfoPanel` ya los muestra.
+- **Menú**: Empezar de nuevo (misma confirmación nativa), avisos de configuración
+  con contador, versión + **Buscar actualización** y **Cómo se usa** en 5 pasos.
+- El **botón Atrás de Android** cierra el panel abierto mediante una entrada de
+  historial propia; `Escape`, el scrim y **Cerrar** también cierran. Solo hay un
+  panel a la vez, el fondo no hace scroll y el foco vuelve al disparador.
+- Los borradores del correo se conservan al cambiar de panel (`BottomSheet` usa
+  `v-show`, no desmonta). Al cambiar de cliente se cierran los paneles;
+  **Empezar de nuevo** reinicia también el estado visual.
+
+### Archivos
+
+Nuevos: `src/services/uiSummary.ts` y su prueba (19 pruebas), `src/stores/ui.ts`,
+`src/composables/usePanelHistoryGuard.ts`,
+`src/composables/usePwaUpdateContext.ts`, `src/components/BottomSheet.vue`,
+`ProgressStrip.vue`, `ToolChips.vue` y `AppMenu.vue`. Documentación:
+`docs/UI-MIGRACION.md` (inventario elemento por elemento).
+
+Modificados: `src/App.vue`, `src/components/ClientSelect.vue`,
+`WorkspacePanel.vue`, `ZipActions.vue`, `SatHelper.vue`,
+`PwaUpdateNotice.vue`, `src/assets/styles/main.css` e `index.html`. Sin cambios
+en `src/services`/`src/stores` existentes, `clients.json`, `mailto:`, PWA ni
+reglas de negocio.
+
+### Decisiones
+
+- **Servicio puro para la pantalla**: `services/uiSummary.ts` calcula franja,
+  chips, aviso crítico y línea de estado; no conoce clientes ni muta estado.
+- **Un panel a la vez** con estado visual no persistido en `stores/ui.ts`; una
+  sola entrada de historial (`__packeriumPanel`) y bloqueo compartido del scroll
+  del `body`.
+- **Contenido montado con `v-show`** para no perder borradores ni estado local al
+  abrir y cerrar; solo el panel XML/SAT se elige con `v-if` según el perfil.
+- **Una sola instancia de PWA** (`provide`/`inject`) para que el Menú y el aviso
+  compartan la comprobación de actualización.
+- **Sin dependencias nuevas ni frameworks de UI**; se conservan las variables
+  CSS y el enfoque mobile-first. `interactive-widget=resizes-content` en el
+  viewport ayuda a que el teclado no tape el panel.
+
+### Verificación
+
+- `npm run test:run`: **24 archivos, 270 pruebas en verde** (251 existentes
+  intactas + 19 nuevas de `uiSummary`).
+- `npm run lint`: **sin hallazgos**.
+- `npm run build`: **sin errores**; bundle inicial `index-BNc4mwAK.js`
+  **192.74 kB** (gzip 65.20 kB) frente a 184.60 kB del Hito 11 (+8.14 kB), CSS
+  **31.41 kB** (gzip 5.75 kB), pdf-lib 428.46 kB y fflate 11.30 kB. Precache:
+  **12 entradas, 655.14 KiB**.
+- La comprobación visual de los 4 perfiles (Ledesma, OSSA con Emparejar, Dicom y
+  JRC con XML y SAT), el gesto Atrás, el teclado dentro del panel y la altura
+  real a 92 dvh en el Galaxy A33: **No verificado** desde el repositorio.
+
+## 8. Hito 12B — Tarjetas compactas y auditoría de repeticiones
+
+**Fecha:** 9 de noviembre de 2026. **Rama:** `ui-refactor`. **Commit del código:** `a20247e`.
+
+### Resultado funcional
+
+- **Tarjeta de archivo compacta**: miniatura o ícono de 48–56 px, nombre final
+  con recorte a dos líneas y nombre completo disponible (`title`), tamaño y
+  selector **¿Qué documento es?**. Los objetivos táctiles siguen en ≥44 px.
+- **Acciones siempre visibles**: **Renombrar** y, solo para JPEG/PNG,
+  **Convertir a PDF**; si ya se convirtió, **Deshacer conversión**. El editor de
+  renombrado sigue siendo inline y conserva foco, scroll y chips.
+- **Más opciones (⋯)** agrupa lo secundario: incluir en el ZIP, abrir archivo,
+  restaurar nombre original, usar nombre automático, agregar sufijo `(2)` y
+  quitar archivo con confirmación. El botón expone `aria-expanded` y
+  `aria-controls`.
+- **Insignias cortas** únicamente: `Sin asignar`, `Convertido a PDF`,
+  `Nombre repetido`, `Nombre automático (2)` y `HEIC: sin vista previa`; se
+  calculan en una función pura.
+- **Agrupación por documento**: la lista muestra **Sin asignar** y un grupo por
+  cada documento con archivos, en el orden del perfil. Desaparece el encabezado
+  genérico **Asignados**. En el panel **Documentos**, los slots muestran solo
+  íconos de tipo y conteos, sin repetir nombres finales.
+- **Estados vacíos** reutilizables (`EmptyState`): «Elige un cliente para
+  empezar» y «Agrega tus archivos para empezar».
+- **Auditoría de repeticiones**: las advertencias completas viven solo en el
+  **Resumen del ZIP**; los nombres finales, en la tarjeta y el resumen; el
+  UUID/RFC, solo en **Datos del XML**; el estado del ZIP, solo en la barra fija;
+  el progreso, en la franja y el panel **Documentos**; el correo, en su panel.
+  Se retiraron títulos `<h2>` duplicados dentro de los paneles (el encabezado de
+  la hoja ya los muestra) y el contador repetido del resumen.
+
+### Archivos
+
+Nuevos: `src/components/EmptyState.vue` y
+`src/services/uiSummary.fileCard.test.ts` (13 pruebas).
+
+Modificados: `src/components/FileCard.vue`, `WorkspacePanel.vue`, `SlotItem.vue`,
+`App.vue`, `ZipSummary.vue`, `EmailForm.vue`, `CfdiInfoPanel.vue`,
+`PairingPanel.vue`, `SlotChecklist.vue`, `src/services/uiSummary.ts` y
+`src/assets/styles/main.css`. Sin cambios en `src/stores`, `clients.json`,
+`mailto:`, reglas de negocio ni dependencias.
+
+### Decisiones
+
+- **Insignias puras**: `buildFileBadges` y `buildPairingNameNote` viven en
+  `services/uiSummary.ts` y se prueban sin montar componentes.
+- **Una sola fuente por dato**: cada dato se muestra donde se usa. La única
+  excepción intencional es el panel **Emparejar**, que conserva nombres y avisos
+  porque son necesarios para emparejar.
+- El texto de error de conversión permanece en la tarjeta porque es accionable;
+  el resto de avisos solo se resume en el ZIP.
+
+### Verificación
+
+- `npm run test:run`: **25 archivos, 283 pruebas en verde** (270 existentes
+  intactas + 13 nuevas).
+- `npm run lint`: **sin hallazgos**.
+- `npm run build`: **sin errores**; bundle inicial `index-UUOm8CQh.js`
+  **193.02 kB** (gzip 65.44 kB), CSS **32.43 kB** (gzip 5.96 kB), pdf-lib
+  428.46 kB, fflate 11.30 kB. Precache: **12 entradas, 656.42 KiB**.
+- Legibilidad a 360 px con 8–10 tarjetas, scroll, toques accidentales y teclado
+  en el Galaxy A33: **No verificado** desde el repositorio.
+
+## 9. Decisiones técnicas vigentes
 
 Estas convenciones deben respetarse en cambios futuros:
 
@@ -509,8 +650,10 @@ Estas convenciones deben respetarse en cambios futuros:
    mantenerse usable. Objetivos táctiles de al menos 44 px (el checklist usa
    48 px para − / + y conserva un renglón amplio; las tarjetas de archivo usan
    botones de 44–54 px).
-2. **Una sola pantalla vertical tipo wizard**, con tarjetas grandes; sin tablas
-   ni arrastrar y soltar. Sin scroll horizontal.
+2. **Pantalla principal compacta + paneles tipo hoja inferior**: la pantalla
+   principal conserva encabezado, progreso, carga de archivos, lista, chips y
+   barra fija; los detalles viven en paneles (`BottomSheet`) de una sola columna.
+   Sin tablas ni arrastrar y soltar. Sin scroll horizontal.
 3. **CSS propio con variables** (claro/oscuro), sin framework de UI.
 4. **Vue 3 con `<script setup>` + TypeScript + Pinia**. Stores separados para
    configuración, sesión (cliente/checklist), área de trabajo (archivos), CFDI,
@@ -679,12 +822,37 @@ Estas convenciones deben respetarse en cambios futuros:
     parejas. No se usa base64.
 48. **Avisos no bloqueantes**: los paneles de PWA y error global viven en
     `.app-notices`, fijos arriba, con `role="status"`/`aria-live` (informativos)
-    o `role="alert"` (error). No tapan la barra de acciones ni el wizard.
+    o `role="alert"` (error). No tapan la barra de acciones, la pantalla principal
+    ni los paneles.
 49. **Documentación compacta**: `PROGRESS.md` resume los hitos cerrados y
     conserva decisiones, limitaciones e historial. `README.md` es la guía de uso
     y despliegue; `AGENTS.md` es el contexto de desarrollo.
+50. **Estado visual sin persistencia**: `stores/ui.ts` solo guarda el panel
+    abierto; no contiene datos de negocio ni se guarda en el navegador. Una
+    única entrada de historial (`__packeriumPanel`) permite que Atrás cierre el
+    panel; el scroll del fondo se bloquea mientras hay uno abierto.
+51. **Un panel a la vez y contenido montado**: los paneles de un cliente
+    permanecen montados con `v-show` para conservar borradores (correo) y estado
+    local; solo el panel XML/SAT se alterna con `v-if`. El borrador del correo
+    sigue reiniciándose al cambiar de cliente.
+52. **Resúmenes visuales puros**: `services/uiSummary.ts` produce la franja, los
+    chips, el aviso crítico y la línea de estado del ZIP. No decide bloqueos ni
+    reglas: solo resume lo que ya calculan `session`, `cfdi`, `email` y `zip`.
+53. **Tarjeta de archivo compacta**: miniatura de 48–56 px, nombre final a dos
+    líneas con el nombre completo en `title`, tamaño y selector de documento.
+    **Renombrar** y **Convertir/Deshacer** están siempre visibles; lo secundario
+    vive en **Más opciones**. Ninguna acción baja de 44 px.
+54. **Insignias y notas derivadas**: `buildFileBadges` y
+    `buildPairingNameNote` son puras, devuelven textos cortos y se prueban sin
+    montar Vue. Las advertencias completas se muestran solo en el **Resumen del
+    ZIP**; el error de conversión se queda en la tarjeta porque es accionable.
+55. **Un dato, una ubicación**: nombres finales en la tarjeta y el resumen; UUID
+    y RFC en **Datos del XML**; estado del ZIP en la barra fija; progreso en la
+    franja y **Documentos**; correo en su panel. Los paneles no repiten su
+    título porque el encabezado de la hoja ya lo muestra. El panel
+    **Emparejar** conserva nombres y avisos porque los necesita para emparejar.
 
-## 8. Limitaciones y pendientes conocidos
+## 10. Limitaciones y pendientes conocidos
 
 - **HEIC/HEIF** se detecta y se conserva, pero no se previsualiza ni se
   convierte; la tarjeta muestra un aviso para usar JPEG o PNG. No se agregó un
@@ -736,12 +904,23 @@ Estas convenciones deben respetarse en cambios futuros:
 - **Funcionamiento sin conexión**: el precache incluye la app y los chunks
   dinámicos, pero abrir la PWA instalada sin red y generar un ZIP sin conexión
   en el dispositivo queda **No verificado**.
+- **Paneles del Hito 12A en el A33**: el gesto Atrás, el teclado dentro del
+  panel y la altura real de 92 dvh quedan **No verificados** desde el
+  repositorio. `interactive-widget=resizes-content` es una mejora progresiva.
+- **Chips de herramientas**: la fila no tiene scroll horizontal, pero el ajuste
+  real a 360 px con etiquetas largas («Resumen del ZIP») queda **No verificado**.
+- **Estado visual de los paneles**: no se persiste (decisión); al recargar se
+  vuelve a la pantalla principal.
+- **Tarjetas compactas del Hito 12B**: la legibilidad a 360 px con 8–10
+  tarjetas, el scroll con el bloque **Más opciones** abierto, los toques
+  accidentales y el comportamiento del teclado en el Galaxy A33 quedan **No
+  verificados** desde el repositorio.
 - La revisión visual a 360 px de los hitos 2–11 y las pruebas en un Galaxy A33
   real: **No verificado** desde el repositorio.
 - La afirmación del Hito 1 sobre haber trabajado sin repositorio Git no se puede
   comprobar retroactivamente; solo se verificó el contenido de los commits.
 
-## 9. Comandos útiles
+## 11. Comandos útiles
 
 ```bash
 npm install                  # instalar dependencias
@@ -769,6 +948,8 @@ npx vitest run src/services/satHelper.test.ts
 npx vitest run src/services/workLoss.test.ts
 npx vitest run src/services/pwa.test.ts
 npx vitest run src/services/globalErrors.test.ts
+npx vitest run src/services/uiSummary.test.ts
+npx vitest run src/services/uiSummary.fileCard.test.ts
 
 # Build para GitHub Pages bajo subruta
 VITE_BASE_PATH=/packerium/ npm run build
@@ -781,7 +962,7 @@ git log --oneline --stat
 git status --short
 ```
 
-## 10. Instrucciones de mantenimiento de este documento
+## 12. Instrucciones de mantenimiento de este documento
 
 Al terminar cada hito:
 

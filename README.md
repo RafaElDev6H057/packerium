@@ -10,9 +10,9 @@ La app está pensada para usarse casi siempre desde un **Samsung Galaxy A33**
 
 ## Estado
 
-Los hitos 1 a 11 están completos. El detalle verificado, las decisiones
-técnicas y los pendientes viven en [`docs/PROGRESS.md`](docs/PROGRESS.md), que
-es la fuente de verdad del proyecto.
+Los hitos 1 a 11 y el refactor visual 12A + 12B están completos. El detalle
+verificado, las decisiones técnicas y los pendientes viven en
+[`docs/PROGRESS.md`](docs/PROGRESS.md), que es la fuente de verdad del proyecto.
 
 - Hitos 1–8: estructura, clientes, checklist, archivos, renombrado, CFDI,
   conversión a PDF, correo editable y ZIP.
@@ -20,6 +20,8 @@ es la fuente de verdad del proyecto.
 - Hito 10: ayuda para la consulta del SAT.
 - Hito 11: actualización de PWA con aviso, protección contra pérdida de
   trabajo, robustez móvil, accesibilidad y documentación.
+- Hitos 12A y 12B: pantalla principal compacta con paneles tipo hoja inferior,
+  tarjetas de archivo compactas y una sola ubicación por dato.
 
 ## Privacidad
 
@@ -61,35 +63,40 @@ confirmación porque reinicia la entrega.
 
 Usa **Agregar archivos** para elegir PDF, XML o imágenes, o **Tomar foto** para
 abrir la cámara. Puedes agregar en varias tandas. Cada archivo aparece en una
-tarjeta con miniatura o ícono, nombre, tipo y tamaño.
+tarjeta compacta con miniatura o ícono, nombre final, tamaño y su selector de
+documento.
 
 - Toca la miniatura de una imagen para verla ampliada.
-- En PDF, XML u otros, usa **Abrir**.
+- En PDF, XML u otros, toca el ícono o usa **Más opciones → Abrir archivo**.
 - Los duplicados exactos se omiten con un aviso.
-- Si el total supera los 25 MB habituales de Gmail, solo se muestra un aviso.
+- Si el total supera los 25 MB habituales de Gmail, solo se muestra un aviso en
+  el **Resumen del ZIP**.
 
 ### 3. Asignar cada archivo a su documento
 
 En **¿Qué documento es?** elige el slot correspondiente. La app no adivina qué
-es cada archivo: la asignación es manual. Los que aún no clasificas quedan en
-**Sin asignar**; los clasificados, en **Asignados**.
+es cada archivo: la asignación es manual. Los archivos se agrupan en **Sin
+asignar** y en un grupo por cada documento, en el orden del perfil.
 
 El checklist combina archivos y marcas manuales. Un documento está listo si
 tiene al menos un archivo asignado o si lo marcaste a mano. **El checklist solo
 advierte: nunca bloquea el ZIP.**
 
-### 4. Renombrar
+### 4. Renombrar y opciones por archivo
 
-Toca **Renombrar** en la tarjeta:
+En cada tarjeta:
 
-- Escribe libremente la base del nombre.
-- O toca una sugerencia (`FIRMA REM`, `FIRMA FAC`, `FIRMA OC`, `REMISION`…).
+- **Renombrar** está siempre visible. Escribe libremente la base del nombre o
+  toca una sugerencia (`FIRMA REM`, `FIRMA FAC`, `FIRMA OC`, `REMISION`…).
 - La extensión se conserva y no se edita.
-- **Restaurar nombre original** vuelve al nombre con el que llegó el archivo.
+- **Más opciones (⋯)** reúne incluir en el ZIP, abrir el archivo, restaurar el
+  nombre original, usar el nombre automático, agregar sufijo y quitar el archivo
+  (con confirmación).
 
-Si dos nombres finales coinciden, la app avisa y ofrece **Agregar sufijo (2)**,
-`(3)`, etc. Las colisiones **bloquean** la generación del ZIP hasta resolverlas;
-el resto de avisos no bloquea.
+Si dos nombres finales coinciden, la tarjeta muestra la insignia **Nombre
+repetido** y ofrece **Agregar sufijo (2)**, `(3)`, etc. Las colisiones
+**bloquean** la generación del ZIP hasta resolverlas; el resto de avisos no
+bloquea y se detalla en el **Resumen del ZIP**.
 
 ### 5. Convertir una imagen a PDF (opcional)
 
@@ -128,7 +135,7 @@ las plantillas literales y el ZIP se llamará `paquete.zip` con un aviso.
 
 ### 8. Ayuda para la consulta del SAT (JRC)
 
-En perfiles con `showSatHelper` aparece **Ayuda para la consulta del SAT**:
+En perfiles con `showSatHelper`, el panel **XML y SAT** incluye la ayuda:
 
 1. Copia el folio fiscal (UUID) y los RFC.
 2. Abre el portal del SAT en otra pestaña.
@@ -151,9 +158,9 @@ quitarlos con la × de cada chip.
 
 ### 10. Generar el ZIP
 
-Revisa el **Resumen del ZIP**: nombres finales, tamaño total, archivos sin
-asignar y advertencias. Puedes desmarcar **Incluir en el ZIP** en cualquier
-tarjeta.
+Revisa el **Resumen del ZIP**: nombres finales, tamaño total, archivos incluidos,
+bloqueos y todas las advertencias. Para dejar un archivo fuera, usa **Más
+opciones → Incluir en el ZIP** en su tarjeta.
 
 Toca **Generar ZIP**. La app procesa un archivo a la vez y muestra el progreso.
 Si cambia cualquier cosa del paquete, el ZIP queda **desactualizado** y hay que
@@ -343,7 +350,7 @@ raíz no lo uses.
 - **Límite de Gmail.** Si el ZIP supera ~25 MB, se advierte pero no se bloquea.
   Gmail podría rechazar el adjunto.
 - **Colisiones de nombres.** Bloquean la generación del ZIP hasta aplicar un
-  sufijo `(2)`, `(3)`… desde el resumen o desde la tarjeta.
+  sufijo `(2)`, `(3)`… desde **Más opciones** de la tarjeta o desde el resumen.
 - **Sin backend ni historial.** No hay cuentas, base de datos ni registro de
   envíos.
 - **Verificación en dispositivo.** La lógica está cubierta por pruebas

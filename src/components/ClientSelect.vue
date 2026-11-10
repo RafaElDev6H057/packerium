@@ -2,6 +2,10 @@
 import { useSessionStore } from '@/stores/session'
 import { useWorkspaceStore } from '@/stores/workspace'
 
+/**
+ * Selector compacto del encabezado (Hito 12A). Conserva la confirmación
+ * nativa al cambiar de cliente con trabajo en curso.
+ */
 const session = useSessionStore()
 const workspace = useWorkspaceStore()
 
@@ -33,23 +37,18 @@ function handleChange(event: Event): void {
 </script>
 
 <template>
-  <section class="card" aria-labelledby="client-select-title">
-    <h2 id="client-select-title" class="card__title">Cliente</h2>
-    <p class="card__text">Elige para quién es esta entrega.</p>
-
-    <div class="field">
-      <label class="field__label" for="client-select">Perfil de cliente</label>
-      <select
-        id="client-select"
-        class="select"
-        :value="session.currentClientId ?? ''"
-        @change="handleChange"
-      >
-        <option value="">Selecciona un cliente</option>
-        <option v-for="client in session.clients" :key="client.id" :value="client.id">
-          {{ client.name }}
-        </option>
-      </select>
-    </div>
-  </section>
+  <div class="client-select">
+    <label class="visually-hidden" for="client-select">Perfil de cliente</label>
+    <select
+      id="client-select"
+      class="select client-select__select"
+      :value="session.currentClientId ?? ''"
+      @change="handleChange"
+    >
+      <option value="">Selecciona un cliente</option>
+      <option v-for="client in session.clients" :key="client.id" :value="client.id">
+        {{ client.name }}
+      </option>
+    </select>
+  </div>
 </template>

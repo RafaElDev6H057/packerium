@@ -1,7 +1,7 @@
 {
   "version": 1,
   "defaults": {
-    "cc": ["yopongotambien@gmail.com"],
+    "cc": ["rip.9@hotmail.com"],
     "subjectTemplate": "BARLET - {uuidSuffix}",
     "body": "",
     "zipNameTemplate": "{uuidSuffix}"
@@ -12,52 +12,162 @@
     {
       "id": "pipas-ledesma",
       "name": "Pipas Ledesma",
-      "to": ["yolopongoeneljson@gmail.com"],
-      "cc": ["yopongotambien@gmail.com"],
+      "to": [
+        "dptocomprasledesma@gmail.com",
+        "finanzas.p.ledesma@gmail.com",
+        "finanzas@pledesma.com.mx"
+      ],
+      "cc": ["rip.9@hotmail.com"],
       "subjectTemplate": "BARLET - {uuidSuffix}",
       "showSatHelper": false,
       "documents": [
-        { "key": "factura", "label": "Factura", "kind": "pdf", "required": true, "multiple": false },
-        { "key": "xml", "label": "XML de la factura", "kind": "xml", "required": true, "multiple": false, "isCfdiSource": true },
-        { "key": "oc", "label": "Orden de compra", "required": true, "multiple": false },
-        { "key": "remision", "label": "Remisión", "required": true, "multiple": false }
+        {
+          "key": "factura",
+          "label": "Factura",
+          "kind": "pdf",
+          "required": true,
+          "multiple": false
+        },
+        {
+          "key": "xml",
+          "label": "XML de la factura",
+          "kind": "xml",
+          "required": true,
+          "multiple": false,
+          "isCfdiSource": true
+        },
+        {
+          "key": "oc",
+          "label": "Orden de compra",
+          "required": true,
+          "multiple": false
+        },
+        {
+          "key": "remision",
+          "label": "Remisión",
+          "required": true,
+          "multiple": false
+        }
       ]
     },
     {
       "id": "ossa",
       "name": "OSSA",
-      "to": [],
+      "to": ["facturas.ossa.mexico@ossaint.com"],
+      "cc": ["rip.9@hotmail.com", "comprasmexico1@ossaint.com"],
       "documents": [
-        { "key": "factura", "label": "Factura", "required": true, "multiple": false },
-        { "key": "xml", "label": "XML de la factura", "required": true, "multiple": false, "isCfdiSource": true },
-        { "key": "oc", "label": "Órdenes de compra", "required": true, "multiple": true },
-        { "key": "remision", "label": "Remisiones", "required": true, "multiple": true, "pairsWith": "oc", "autoRenameTemplate": "Remision {pairedBaseName}" }
+        {
+          "key": "factura",
+          "label": "Factura",
+          "required": true,
+          "multiple": false
+        },
+        {
+          "key": "xml",
+          "label": "XML de la factura",
+          "required": true,
+          "multiple": false,
+          "isCfdiSource": true
+        },
+        {
+          "key": "oc",
+          "label": "Órdenes de compra",
+          "required": true,
+          "multiple": true
+        },
+        {
+          "key": "remision",
+          "label": "Remisiones",
+          "required": true,
+          "multiple": true,
+          "pairsWith": "oc",
+          "autoRenameTemplate": "Remision {pairedBaseName}"
+        }
       ]
     },
     {
       "id": "dicom",
       "name": "Dicom",
-      "to": [],
+      "to": ["compras@dicomfresnillo.com"],
+      "cc": ["rip.9@hotmail.com"],
       "documents": [
-        { "key": "factura", "label": "Factura", "required": true, "multiple": false },
-        { "key": "xml", "label": "XML de la factura", "required": true, "multiple": false, "isCfdiSource": true },
-        { "key": "oc", "label": "Orden de compra", "required": true, "multiple": false },
-        { "key": "remision", "label": "Remisión", "required": true, "multiple": false }
+        {
+          "key": "factura",
+          "label": "Factura",
+          "required": true,
+          "multiple": false
+        },
+        {
+          "key": "xml",
+          "label": "XML de la factura",
+          "required": true,
+          "multiple": false,
+          "isCfdiSource": true
+        },
+        {
+          "key": "oc",
+          "label": "Orden de compra",
+          "required": true,
+          "multiple": false
+        },
+        {
+          "key": "remision",
+          "label": "Remisión",
+          "required": true,
+          "multiple": false
+        }
       ]
     },
     {
       "id": "jrc",
       "name": "JRC",
-      "to": [],
+      "to": ["aux.contable@jrcmining.com.mx"],
+      "cc": ["rip.9@hotmail.com"],
       "showSatHelper": true,
       "documents": [
-        { "key": "factura", "label": "Factura", "required": true, "multiple": false },
-        { "key": "xml", "label": "XML de la factura", "required": true, "multiple": false, "isCfdiSource": true },
-        { "key": "oc", "label": "Orden de compra", "required": true, "multiple": false },
-        { "key": "constancia", "label": "Constancia de recepción", "required": true, "multiple": false },
-        { "key": "cotizacion", "label": "Cotización", "required": true, "multiple": false },
-        { "key": "remision", "label": "Remisiones", "required": true, "multiple": true },
-        { "key": "verificacion", "label": "Consulta de verificación de comprobantes fiscales (SAT)", "required": true, "multiple": false }
+        {
+          "key": "factura",
+          "label": "Factura",
+          "required": true,
+          "multiple": false
+        },
+        {
+          "key": "xml",
+          "label": "XML de la factura",
+          "required": true,
+          "multiple": false,
+          "isCfdiSource": true
+        },
+        {
+          "key": "oc",
+          "label": "Orden de compra",
+          "required": true,
+          "multiple": false
+        },
+        {
+          "key": "constancia",
+          "label": "Constancia de recepción",
+          "required": true,
+          "multiple": false
+        },
+        {
+          "key": "cotizacion",
+          "label": "Cotización",
+          "required": true,
+          "multiple": false
+        },
+        {
+          "key": "remision",
+          "label": "Remisiones",
+          "required": true,
+          "multiple": true
+        },
+        {
+          "key": "verificacion",
+          "label": "Consulta de verificación de comprobantes fiscales (SAT)",
+          "required": true,
+          "multiple": false
+        }
       ]
     }
   ]

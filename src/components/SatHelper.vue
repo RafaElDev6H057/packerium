@@ -17,7 +17,19 @@ import { useSessionStore } from '@/stores/session'
  *
  * Se coloca justo después de «Datos del XML» porque el usuario primero carga
  * el XML, copia los datos y después asigna el PDF del SAT en el checklist.
+ *
+ * En el Hito 12A, cuando se muestra junto a `CfdiInfoPanel` dentro del panel
+ * combinado «XML y SAT», `showFields` se desactiva para no repetir los mismos
+ * UUID/RFC dos veces.
  */
+
+withDefaults(
+  defineProps<{
+    /** Muestra los campos copiables (UUID/RFC). En modo combinado se ocultan. */
+    showFields?: boolean
+  }>(),
+  { showFields: true },
+)
 
 const session = useSessionStore()
 const clientsStore = useClientsStore()
@@ -67,8 +79,10 @@ const state = computed(() =>
       {{ state.emptyMessage }}
     </p>
 
-    <!-- Reutiliza los estilos de campos del panel CFDI para no duplicarlos. -->
-    <dl class="cfdi-fields sat-helper__fields">
+    <!-- Reutiliza los estilos de campos del panel CFDI para no duplicarlos.
+         En el panel combinado «XML y SAT» se ocultan: CfdiInfoPanel ya muestra
+         los mismos UUID y RFC con sus botones Copiar. -->
+    <dl v-if="showFields" class="cfdi-fields sat-helper__fields">
       <div v-for="field in state.fields" :key="field.key" class="cfdi-field">
         <dt>{{ field.label }}</dt>
         <dd v-if="field.value" class="cfdi-field__value">

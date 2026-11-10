@@ -137,9 +137,8 @@ function handlePairByOrder(): void {
   <section
     v-if="pairing.enabled"
     class="card pairing-panel"
-    aria-labelledby="pairing-title"
+    aria-label="Emparejamiento de documentos"
   >
-    <h2 id="pairing-title" class="card__title">Emparejamiento de documentos</h2>
     <p class="card__text">
       Empareja cada archivo con el documento que le corresponde. Puedes dejar
       archivos sin pareja o usar la misma pareja varias veces: solo se avisa,

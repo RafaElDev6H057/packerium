@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { ref } from 'vue'
 
-import { usePwaUpdate } from '@/composables/usePwaUpdate'
+import { usePwaUpdateContext } from '@/composables/usePwaUpdateContext'
 import { OFFLINE_READY_MESSAGE, UPDATE_AVAILABLE_MESSAGE } from '@/services/pwa'
 import { updateConfirmationMessage } from '@/services/workLoss'
 import { useSessionStore } from '@/stores/session'
@@ -16,7 +16,7 @@ import { useWorkspaceStore } from '@/stores/workspace'
 
 const workspace = useWorkspaceStore()
 const session = useSessionStore()
-const { needRefresh, offlineReady, updateServiceWorker } = usePwaUpdate()
+const { needRefresh, offlineReady, updateServiceWorker } = usePwaUpdateContext()
 
 const updating = ref(false)
 

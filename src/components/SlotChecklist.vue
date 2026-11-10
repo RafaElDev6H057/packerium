@@ -62,8 +62,7 @@ const missingOptionalText = computed(() =>
 </script>
 
 <template>
-  <section v-if="progress" class="card" aria-labelledby="checklist-title">
-    <h2 id="checklist-title" class="card__title">Documentos de la entrega</h2>
+  <section v-if="progress" class="card" aria-label="Documentos de la entrega">
     <p class="card__text">
       Un documento queda listo cuando le asignas un archivo o cuando lo marcas
       manualmente. Esta lista solo advierte: no bloquea nada.

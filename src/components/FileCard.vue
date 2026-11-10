@@ -2,11 +2,13 @@
 import { computed, ref, watch } from 'vue'
 
 import RenameField from '@/components/RenameField.vue'
+import { isConvertibleImage } from '@/services/imageToPdf'
+import { finalNameOf } from '@/services/naming'
 import {
-  conversionUnavailableReason,
-  isConvertibleImage,
-} from '@/services/imageToPdf'
-import { MAX_BASE_NAME_LENGTH, finalNameOf } from '@/services/naming'
+  buildFileBadges,
+  buildPairingNameNote,
+  type FileBadgeTone,
+} from '@/services/uiSummary'
 import { formatFileSize } from '@/services/workspace'
 import type { DocumentDefinition } from '@/types/client'
 import type { PairingCardContext, PairingOption } from '@/types/pairing'
@@ -54,6 +56,7 @@ const emit = defineEmits<{
 
 const previewFailed = ref(false)
 const renameOpen = ref(false)
+const moreOpen = ref(false)
 
 watch(
   () => `${file.id}:${file.objectUrl ?? ''}`,
@@ -66,6 +69,7 @@ watch(
   () => file.id,
   () => {
     renameOpen.value = false
+    moreOpen.value = false
   },
 )
 
@@ -119,19 +123,6 @@ const showThumbnail = computed(
     file.objectUrl !== null,
 )
 
-const previewNotice = computed(() => {
-  if (file.kind !== 'image') {
-    return ''
-  }
-  if (file.isHeic) {
-    return 'Las fotos HEIC/HEIF pueden no verse en este navegador. El archivo se conserva tal cual.'
-  }
-  if (!file.objectUrl || previewFailed.value) {
-    return 'No se pudo mostrar la vista previa, pero el archivo se conserva.'
-  }
-  return ''
-})
-
 const iconText = computed(() => {
   if (file.kind === 'pdf') return 'PDF'
   if (file.kind === 'xml') return 'XML'
@@ -139,27 +130,40 @@ const iconText = computed(() => {
   return file.extension ? file.extension.slice(0, 4).toUpperCase() : 'FILE'
 })
 
-const typeLabel = computed(() => {
-  if (file.mimeType) {
-    return file.mimeType
-  }
-  return file.extension ? file.extension.toUpperCase() : 'Archivo'
-})
-
 const sizeLabel = computed(() => formatFileSize(file.size))
 
 const canConvert = computed(() => isConvertibleImage(file))
-const conversionNotice = computed(() => conversionUnavailableReason(file))
 const converted = computed(() => file.convertedFrom !== null)
-const originalSize = computed(() => file.convertedFrom?.size ?? 0)
-const conversionSizeLabel = computed(() =>
-  converted.value
-    ? `${formatFileSize(originalSize.value)} → ${formatFileSize(file.size)}`
-    : '',
+const showConvertAction = computed(() => canConvert.value || converted.value)
+
+const badges = computed(() =>
+  buildFileBadges({
+    assigned: selectedSlot.value !== '',
+    converted: converted.value,
+    hasNameCollision,
+    autoName: pairingContext?.isAuto ?? false,
+    autoSuffix: pairingContext?.autoSuffix ?? false,
+    isHeic: file.isHeic,
+    included,
+  }),
 )
-const pdfIsLarger = computed(
-  () => converted.value && file.size > originalSize.value,
+
+const pairingNote = computed(() =>
+  buildPairingNameNote({
+    paired: Boolean(pairingContext?.pairedWithFileId),
+    isAuto: pairingContext?.isAuto ?? false,
+    invalidPairing: pairingContext?.invalidPairing ?? false,
+    nameOrigin: file.nameOrigin,
+    targetLabel: pairingContext?.targetLabel ?? '',
+  }),
 )
+
+function badgeClass(tone: FileBadgeTone): string {
+  if (tone === 'pending') return 'badge--pending'
+  if (tone === 'ready') return 'badge--ready'
+  if (tone === 'warning') return 'badge--warning'
+  return 'badge--info'
+}
 
 function handleAssign(event: Event): void {
   const select = event.target
@@ -179,6 +183,13 @@ function openFile(): void {
 function requestPreview(): void {
   if (showThumbnail.value) {
     emit('preview', file)
+  }
+}
+
+function toggleRename(): void {
+  renameOpen.value = !renameOpen.value
+  if (renameOpen.value) {
+    moreOpen.value = false
   }
 }
 
@@ -234,125 +245,42 @@ function handlePair(event: Event): void {
           @error="previewFailed = true"
         />
       </button>
-      <div v-else class="file-card__thumb file-card__thumb--icon" aria-hidden="true">
+      <button
+        v-else-if="file.kind !== 'image' && file.objectUrl"
+        type="button"
+        class="file-card__thumb file-card__thumb--icon"
+        :aria-label="`Abrir ${finalName}`"
+        @click="openFile"
+      >
+        {{ iconText }}
+      </button>
+      <div
+        v-else
+        class="file-card__thumb file-card__thumb--icon"
+        aria-hidden="true"
+      >
         {{ iconText }}
       </div>
 
       <div class="file-card__info">
-        <p class="file-card__name">{{ finalName }}</p>
-        <p class="file-card__meta">{{ typeLabel }} · {{ sizeLabel }}</p>
-        <p v-if="converted" class="file-card__conversion">
-          <span class="badge badge--ready">Convertido a PDF</span>
-          <span class="file-card__sizes">{{ conversionSizeLabel }}</span>
-        </p>
-        <p v-if="nameChanged" class="file-card__renamed">
-          Original: <span>{{ file.originalName }}</span> → Final:
-          <strong>{{ finalName }}</strong>
-        </p>
-        <span v-if="selectedSlot" class="badge badge--ready">Asignado</span>
-        <span v-else class="badge badge--pending">Sin asignar</span>
-        <span v-if="pairingContext?.isAuto" class="badge">Nombre automático</span>
-        <span v-if="!included" class="badge badge--pending">Fuera del ZIP</span>
+        <p class="file-card__name" :title="finalName">{{ finalName }}</p>
+        <p class="file-card__meta">{{ sizeLabel }}</p>
+        <ul
+          v-if="badges.length"
+          class="file-card__badges"
+          aria-label="Estado del archivo"
+        >
+          <li
+            v-for="badge in badges"
+            :key="badge.id"
+            class="badge"
+            :class="badgeClass(badge.tone)"
+          >
+            {{ badge.label }}
+          </li>
+        </ul>
       </div>
     </div>
-
-    <p v-if="previewNotice" class="file-card__notice">
-      {{ previewNotice }}
-    </p>
-
-    <p v-if="conversionNotice" class="file-card__notice">
-      {{ conversionNotice }}
-    </p>
-
-    <p v-if="pdfIsLarger" class="file-card__notice">
-      El PDF pesa más que la imagen original. Aun así se enviará solo el PDF.
-    </p>
-
-    <p v-if="conversionError" class="file-card__conversion-error" role="alert">
-      {{ conversionError }}
-    </p>
-
-    <p
-      v-if="pairingContext?.invalidPairing"
-      class="file-card__notice"
-      role="status"
-    >
-      La pareja guardada ya no está disponible. El nombre volvió a su base
-      original.
-    </p>
-
-    <p
-      v-if="pairingContext?.isAuto && pairingContext.autoSuffix"
-      class="file-card__notice"
-      role="status"
-    >
-      El sufijo se agregó automáticamente porque hay varios archivos
-      emparejados con el mismo elemento de «{{ pairingContext.targetLabel }}».
-    </p>
-
-    <p
-      v-if="pairingContext?.isAuto && pairingContext.truncated"
-      class="file-card__notice"
-      role="status"
-    >
-      El nombre automático se acortó para respetar el límite de
-      {{ MAX_BASE_NAME_LENGTH }} caracteres.
-    </p>
-
-    <div
-      v-if="
-        pairingContext &&
-        pairingContext.pairedWithFileId &&
-        !pairingContext.invalidPairing &&
-        !pairingContext.isAuto
-      "
-      class="file-card__pairing-note"
-      role="status"
-    >
-      <p v-if="file.nameOrigin === 'manual'">
-        Nombre editado a mano; ya no sigue a «{{ pairingContext.targetLabel }}».
-      </p>
-      <p v-else>
-        Nombre restaurado; no sigue a «{{ pairingContext.targetLabel }}».
-      </p>
-      <button
-        type="button"
-        class="button button--ghost"
-        @click="emit('useAutoName', file.id)"
-      >
-        Usar nombre automático
-      </button>
-    </div>
-
-    <div v-if="isConverting" class="file-card__progress" role="status">
-      <span class="file-card__spinner" aria-hidden="true"></span>
-      Convirtiendo a PDF…
-    </div>
-
-    <div v-if="hasNameCollision" class="file-card__collision" role="status">
-      <p>
-        El nombre final «{{ finalName }}» coincide con otro archivo del paquete.
-        Ajusta el nombre o agrega un sufijo.
-      </p>
-      <button
-        type="button"
-        class="button button--ghost"
-        @click="emit('addSuffix', file.id)"
-      >
-        Agregar sufijo (2)
-      </button>
-    </div>
-
-    <RenameField
-      v-if="renameOpen"
-      :base-name="renameBaseName"
-      :name-extension="file.nameExtension"
-      :original-name="file.originalName"
-      :suggestions="renameSuggestions"
-      @save="handleRenameSave"
-      @restore="handleRestoreName"
-      @cancel="renameOpen = false"
-    />
 
     <div class="field field--compact">
       <label class="field__label" :for="`assign-${file.id}`">
@@ -397,7 +325,11 @@ function handlePair(event: Event): void {
         </option>
       </select>
 
-      <div v-if="selectedPairingOption" class="pairing-preview">
+      <div
+        v-if="selectedPairingOption"
+        class="pairing-preview"
+        aria-hidden="true"
+      >
         <img
           v-if="hasPairingThumbnail(selectedPairingOption)"
           class="pairing-preview__thumb"
@@ -406,79 +338,146 @@ function handlePair(event: Event): void {
           loading="lazy"
           decoding="async"
         />
-        <span v-else class="pairing-preview__icon" aria-hidden="true">
+        <span v-else class="pairing-preview__icon">
           {{ pairingIcon(selectedPairingOption) }}
         </span>
-        <span class="pairing-preview__name">
-          {{ selectedPairingOption.name }}
-        </span>
       </div>
+
+      <p
+        v-if="pairingNote"
+        class="file-card__pairing-hint"
+        :class="{
+          'file-card__pairing-hint--warning': pairingContext.invalidPairing,
+        }"
+      >
+        {{ pairingNote }}
+      </p>
     </div>
 
-    <label class="file-card__include">
-      <input
-        type="checkbox"
-        :checked="included"
-        :disabled="isConverting"
-        @change="handleInclude"
-      />
-      <span>Incluir en el ZIP</span>
-    </label>
+    <div v-if="isConverting" class="file-card__progress" role="status">
+      <span class="file-card__spinner" aria-hidden="true"></span>
+      Convirtiendo a PDF…
+    </div>
+
+    <p v-if="conversionError" class="file-card__error" role="alert">
+      {{ conversionError }}
+    </p>
 
     <div class="file-card__actions">
-      <button
-        v-if="showThumbnail"
-        type="button"
-        class="button button--ghost"
-        :disabled="isConverting"
-        @click="requestPreview"
-      >
-        Ver
-      </button>
-      <button
-        v-if="file.kind !== 'image' && file.objectUrl"
-        type="button"
-        class="button button--ghost"
-        :disabled="isConverting"
-        @click="openFile"
-      >
-        Abrir
-      </button>
-      <button
-        v-if="canConvert"
-        type="button"
-        class="button button--ghost"
-        :disabled="isConverting || conversionBusy"
-        @click="handleConvert"
-      >
-        {{ isConverting ? 'Convirtiendo…' : 'Convertir a PDF' }}
-      </button>
-      <button
-        v-if="converted"
-        type="button"
-        class="button button--ghost"
-        :disabled="isConverting"
-        @click="emit('undoConversion', file.id)"
-      >
-        Deshacer conversión
-      </button>
       <button
         type="button"
         class="button button--ghost"
         :aria-expanded="renameOpen"
         :disabled="isConverting"
-        @click="renameOpen = !renameOpen"
+        @click="toggleRename"
       >
         {{ renameOpen ? 'Cerrar renombrado' : 'Renombrar' }}
       </button>
       <button
+        v-if="showConvertAction"
         type="button"
-        class="button button--danger-ghost"
-        :disabled="isConverting"
-        @click="emit('remove', file.id)"
+        class="button button--ghost"
+        :disabled="isConverting || conversionBusy"
+        @click="converted ? emit('undoConversion', file.id) : handleConvert()"
       >
-        Quitar
+        <template v-if="converted">Deshacer conversión</template>
+        <template v-else>
+          {{ isConverting ? 'Convirtiendo…' : 'Convertir a PDF' }}
+        </template>
       </button>
+      <button
+        type="button"
+        class="button button--ghost file-card__more-toggle"
+        :aria-expanded="moreOpen"
+        :aria-controls="`file-more-${file.id}`"
+        :aria-label="moreOpen ? 'Cerrar más opciones' : 'Más opciones'"
+        @click="moreOpen = !moreOpen"
+      >
+        <span aria-hidden="true">⋯</span>
+        {{ moreOpen ? 'Cerrar' : 'Más' }}
+      </button>
+    </div>
+
+    <div
+      v-if="renameOpen"
+      class="file-card__inline"
+    >
+      <RenameField
+        :base-name="renameBaseName"
+        :name-extension="file.nameExtension"
+        :original-name="file.originalName"
+        :suggestions="renameSuggestions"
+        @save="handleRenameSave"
+        @restore="handleRestoreName"
+        @cancel="renameOpen = false"
+      />
+    </div>
+
+    <div
+      v-if="moreOpen"
+      :id="`file-more-${file.id}`"
+      class="file-card__more"
+    >
+      <label class="file-card__include">
+        <input
+          type="checkbox"
+          :checked="included"
+          :disabled="isConverting"
+          @change="handleInclude"
+        />
+        <span>Incluir en el ZIP</span>
+      </label>
+
+      <div class="file-card__more-actions">
+        <button
+          v-if="file.kind !== 'image' && file.objectUrl"
+          type="button"
+          class="button button--ghost"
+          :disabled="isConverting"
+          @click="openFile"
+        >
+          Abrir archivo
+        </button>
+        <button
+          v-if="nameChanged"
+          type="button"
+          class="button button--ghost"
+          :disabled="isConverting"
+          @click="handleRestoreName"
+        >
+          Restaurar nombre original
+        </button>
+        <button
+          v-if="
+            pairingContext?.pairedWithFileId &&
+            !pairingContext.invalidPairing &&
+            !pairingContext.isAuto
+          "
+          type="button"
+          class="button button--ghost"
+          :disabled="isConverting"
+          @click="emit('useAutoName', file.id)"
+        >
+          Usar nombre automático
+        </button>
+        <button
+          v-if="hasNameCollision"
+          type="button"
+          class="button button--ghost"
+          :disabled="isConverting"
+          @click="emit('addSuffix', file.id)"
+        >
+          Agregar sufijo (2)
+        </button>
+        <button
+          type="button"
+          class="button button--danger-ghost"
+          :disabled="isConverting"
+          @click="emit('remove', file.id)"
+        >
+          Quitar archivo
+        </button>
+      </div>
     </div>
   </article>
 </template>
