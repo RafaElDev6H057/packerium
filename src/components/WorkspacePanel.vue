@@ -5,6 +5,7 @@ import EmptyState from '@/components/EmptyState.vue'
 import FileCard from '@/components/FileCard.vue'
 import FilePicker from '@/components/FilePicker.vue'
 import ImagePreview from '@/components/ImagePreview.vue'
+import { useAutoAssignStore } from '@/stores/autoAssign'
 import { useClientsStore } from '@/stores/clients'
 import { usePairingStore } from '@/stores/pairing'
 import { useSessionStore } from '@/stores/session'
@@ -17,6 +18,7 @@ const clientsStore = useClientsStore()
 const session = useSessionStore()
 const workspace = useWorkspaceStore()
 const pairing = usePairingStore()
+const autoAssign = useAutoAssignStore()
 
 const documents = computed(() => session.currentClient?.documents ?? [])
 const documentKeys = computed(
@@ -122,6 +124,7 @@ const duplicateNames = computed(() => duplicates.value.join(', '))
 function handleFiles(files: File[]): void {
   const result = workspace.addFiles(files)
   duplicates.value = result.duplicates
+  autoAssign.handleAddedFiles(result.added)
 }
 
 function handleAssign(id: string, slotKey: string | null): void {

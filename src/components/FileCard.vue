@@ -140,6 +140,7 @@ const badges = computed(() =>
   buildFileBadges({
     assigned: selectedSlot.value !== '',
     converted: converted.value,
+    autoAssigned: file.autoAssigned,
     hasNameCollision,
     autoName: pairingContext?.isAuto ?? false,
     autoSuffix: pairingContext?.autoSuffix ?? false,

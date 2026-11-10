@@ -89,6 +89,8 @@ export function createWorkFile(
     kind: detectFileKind(file.type, file.name),
     objectUrl,
     slotKey: null,
+    autoAssigned: false,
+    autoAssignOptOut: false,
     includedInZip: true,
     assignmentOrder: null,
     pairedWithFileId: null,

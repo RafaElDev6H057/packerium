@@ -26,7 +26,8 @@
           "label": "Factura",
           "kind": "pdf",
           "required": true,
-          "multiple": false
+          "multiple": false,
+          "matchCfdiUuid": true
         },
         {
           "key": "xml",
@@ -60,7 +61,8 @@
           "key": "factura",
           "label": "Factura",
           "required": true,
-          "multiple": false
+          "multiple": false,
+          "matchCfdiUuid": true
         },
         {
           "key": "xml",
@@ -95,7 +97,8 @@
           "key": "factura",
           "label": "Factura",
           "required": true,
-          "multiple": false
+          "multiple": false,
+          "matchCfdiUuid": true
         },
         {
           "key": "xml",
@@ -129,7 +132,8 @@
           "key": "factura",
           "label": "Factura",
           "required": true,
-          "multiple": false
+          "multiple": false,
+          "matchCfdiUuid": true
         },
         {
           "key": "xml",

@@ -89,6 +89,150 @@ describe('parseClientsConfig', () => {
     expect(result.config.clients[0]?.documents[0]?.kind).toBe('xml')
   })
 
+  it('infiere kind "pdf" cuando matchCfdiUuid es true', () => {
+    const config = createConfig({
+      clients: [
+        {
+          id: 'acme',
+          name: 'Acme',
+          to: ['para@example.com'],
+          documents: [
+            { key: 'factura', label: 'Factura', matchCfdiUuid: true },
+            { key: 'xml', label: 'XML', isCfdiSource: true },
+          ],
+        },
+      ],
+    })
+
+    const result = expectValid(config)
+    const document = result.config.clients[0]?.documents[0]
+
+    expect(document).toMatchObject({ kind: 'pdf', matchCfdiUuid: true })
+  })
+
+  it('rechaza un matchCfdiUuid que no es booleano', () => {
+    const config = createConfig({
+      clients: [
+        {
+          id: 'acme',
+          name: 'Acme',
+          to: ['para@example.com'],
+          documents: [
+            {
+              key: 'factura',
+              label: 'Factura',
+              matchCfdiUuid: 'sí',
+            },
+          ],
+        },
+      ],
+    })
+
+    const result = expectInvalid(config)
+    expect(result.errors.join(' ')).toContain('matchCfdiUuid')
+    expect(result.errors.join(' ')).toContain('true o false')
+  })
+
+  it('rechaza matchCfdiUuid en un documento que no es PDF', () => {
+    const config = createConfig({
+      clients: [
+        {
+          id: 'acme',
+          name: 'Acme',
+          to: ['para@example.com'],
+          documents: [
+            {
+              key: 'factura',
+              label: 'Factura',
+              kind: 'other',
+              matchCfdiUuid: true,
+            },
+          ],
+        },
+      ],
+    })
+
+    const result = expectInvalid(config)
+    expect(result.errors.join(' ')).toContain('tipo "pdf"')
+  })
+
+  it('rechaza matchCfdiUuid en un documento múltiple', () => {
+    const config = createConfig({
+      clients: [
+        {
+          id: 'acme',
+          name: 'Acme',
+          to: ['para@example.com'],
+          documents: [
+            {
+              key: 'factura',
+              label: 'Factura',
+              kind: 'pdf',
+              multiple: true,
+              matchCfdiUuid: true,
+            },
+          ],
+        },
+      ],
+    })
+
+    const result = expectInvalid(config)
+    expect(result.errors.join(' ')).toContain('no puede ser múltiple')
+  })
+
+  it('rechaza dos documentos con matchCfdiUuid en el mismo cliente', () => {
+    const config = createConfig({
+      clients: [
+        {
+          id: 'acme',
+          name: 'Acme',
+          to: ['para@example.com'],
+          documents: [
+            {
+              key: 'factura',
+              label: 'Factura',
+              kind: 'pdf',
+              matchCfdiUuid: true,
+            },
+            {
+              key: 'factura-2',
+              label: 'Factura 2',
+              kind: 'pdf',
+              matchCfdiUuid: true,
+            },
+            { key: 'xml', label: 'XML', isCfdiSource: true },
+          ],
+        },
+      ],
+    })
+
+    const result = expectInvalid(config)
+    expect(result.errors.join(' ')).toContain('solo un documento')
+  })
+
+  it('avisa, sin bloquear, si matchCfdiUuid no tiene isCfdiSource', () => {
+    const config = createConfig({
+      clients: [
+        {
+          id: 'acme',
+          name: 'Acme',
+          to: ['para@example.com'],
+          documents: [
+            {
+              key: 'factura',
+              label: 'Factura',
+              kind: 'pdf',
+              matchCfdiUuid: true,
+            },
+          ],
+        },
+      ],
+    })
+
+    const result = expectValid(config)
+    expect(result.warnings.join(' ')).toContain('isCfdiSource')
+  })
+
   it('rechaza una versión distinta de 1', () => {
     const result = expectInvalid(createConfig({ version: 2 }))
     expect(result.errors).toContain('"version" debe ser 1.')
@@ -334,6 +478,26 @@ describe('loadClientsConfig', () => {
       .map((client) => client.id)
 
     expect(withHelper).toEqual(['jrc'])
+  })
+
+  it('reconoce la factura por UUID en los cuatro perfiles reales', () => {
+    const result = loadClientsConfig(rawConfig)
+    if (!result.ok) {
+      throw new Error(result.errors.join('\n'))
+    }
+
+    const invoices = result.data.clients.map((client) => ({
+      id: client.id,
+      key: client.documents.find((document) => document.matchCfdiUuid)
+        ?.key,
+    }))
+
+    expect(invoices).toEqual([
+      { id: 'pipas-ledesma', key: 'factura' },
+      { id: 'ossa', key: 'factura' },
+      { id: 'dicom', key: 'factura' },
+      { id: 'jrc', key: 'factura' },
+    ])
   })
 
   it('configura el emparejamiento OC ↔ remisión en OSSA', () => {

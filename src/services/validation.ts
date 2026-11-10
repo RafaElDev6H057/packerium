@@ -267,6 +267,22 @@ function parseDocuments(
     }
   })
 
+  const invoiceDocuments = documents.filter(
+    (document) => document.matchCfdiUuid === true,
+  )
+  invoiceDocuments.slice(1).forEach((document) => {
+    ctx.errors.push(
+      `${label}.documents[${document.key}].matchCfdiUuid: solo un documento por cliente puede recibir la factura por UUID.`,
+    )
+  })
+
+  const firstInvoice = invoiceDocuments[0]
+  if (firstInvoice && !documents.some((document) => document.isCfdiSource)) {
+    ctx.warnings.push(
+      `${label}.documents[${firstInvoice.key}].matchCfdiUuid: el cliente no tiene un documento isCfdiSource; no se podrá leer el UUID para asignar la factura.`,
+    )
+  }
+
   if (ctx.errors.length > errorsBefore) {
     return null
   }
@@ -300,6 +316,13 @@ function parseDocument(
 
   const documentLabel = readNonEmptyString(raw.label, `${label}.label`, ctx)
   const isCfdiSource = readBoolean(raw.isCfdiSource, false, `${label}.isCfdiSource`, ctx)
+  const required = readBoolean(raw.required, true, `${label}.required`, ctx)
+  const multiple = readBoolean(raw.multiple, false, `${label}.multiple`, ctx)
+  const matchCfdiUuid = readOptionalBoolean(
+    raw.matchCfdiUuid,
+    `${label}.matchCfdiUuid`,
+    ctx,
+  )
 
   let kind: DocumentKind = isCfdiSource ? 'xml' : 'other'
   if (raw.kind !== undefined) {
@@ -308,6 +331,9 @@ function parseDocument(
     } else {
       ctx.errors.push(`${label}.kind: valores permitidos: ${DOCUMENT_KINDS.join(', ')}.`)
     }
+  } else if (matchCfdiUuid === true && !isCfdiSource) {
+    // Un documento que recibe la factura por UUID se infiere como PDF.
+    kind = 'pdf'
   }
 
   if (isCfdiSource && kind !== 'xml') {
@@ -316,8 +342,19 @@ function parseDocument(
     )
   }
 
-  const required = readBoolean(raw.required, true, `${label}.required`, ctx)
-  const multiple = readBoolean(raw.multiple, false, `${label}.multiple`, ctx)
+  if (matchCfdiUuid === true) {
+    if (kind !== 'pdf') {
+      ctx.errors.push(
+        `${label}.matchCfdiUuid: solo se permite en un documento de tipo "pdf".`,
+      )
+    }
+    if (multiple) {
+      ctx.errors.push(
+        `${label}.matchCfdiUuid: el documento no puede ser múltiple.`,
+      )
+    }
+  }
+
   const pairsWith = readOptionalString(raw.pairsWith, `${label}.pairsWith`, ctx)
   const autoRenameTemplate = readOptionalTemplate(
     raw.autoRenameTemplate,
@@ -337,6 +374,7 @@ function parseDocument(
     required,
     multiple,
     isCfdiSource,
+    matchCfdiUuid: matchCfdiUuid === true,
   }
   if (pairsWith !== undefined) document.pairsWith = pairsWith
   if (autoRenameTemplate !== undefined) document.autoRenameTemplate = autoRenameTemplate
