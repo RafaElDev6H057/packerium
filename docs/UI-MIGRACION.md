@@ -1,12 +1,14 @@
-# UI-MIGRACIÓN — Hito 12A (parte 1 de 2)
+# UI-MIGRACIÓN — Hitos 12A y 12B (refactor visual)
 
 > Inventario de **todos** los elementos de interfaz que existían antes del
 > refactor y su ubicación nueva. Es la garantía de que nada se perdió: cada
-> sección, botón, aviso, campo e indicador tiene un destino explícito.
+> sección, botón, aviso, campo e indicador tiene un destino explícito. La
+> sección 2 refleja la ubicación **final** tras el Hito 12B.
 >
 > El refactor es **solo visual y de organización**. No cambia lógica de
-> `src/services`, `src/stores` (salvo el nuevo `stores/ui.ts`, visual), nombres
-> finales, validaciones, emparejamiento, `mailto:`, PWA ni `clients.json`.
+> `src/services`, `src/stores` (salvo el nuevo `stores/ui.ts`, visual, y las
+> funciones puras de presentación en `services/uiSummary.ts`), nombres finales,
+> validaciones, emparejamiento, `mailto:`, PWA ni `clients.json`.
 
 ## 1. Estructura nueva de la pantalla principal
 
@@ -18,7 +20,9 @@ De arriba hacia abajo:
    faltan requeridos, `Faltan: Remisión, OC +N`. Toda la franja abre el panel
    **Documentos**.
 3. **Acciones de carga**: botones grandes **Agregar archivos** y **Tomar foto**.
-4. **Lista de archivos** agrupada como hoy: *Sin asignar* / *Asignados*.
+4. **Lista de archivos** con tarjetas compactas: miniatura o ícono, nombre
+   final, tamaño, selector de documento y acciones principales visibles. Se
+   agrupa en **Sin asignar** y un grupo por documento con archivos.
 5. **Fila de chips de herramientas** (sin scroll horizontal): **Correo**,
    **Datos del XML** o **XML y SAT**, **Resumen del ZIP**, **Documentos** y,
    solo si el perfil lo usa, **Emparejar**.
@@ -43,7 +47,7 @@ flujo y sin bloquear (sin cambios).
 | Contenedor de avisos globales (`GlobalErrorNotice`, `PwaUpdateNotice`) | Sin cambios: fijo arriba, no bloqueante. |
 | Tarjeta de error de configuración (`No se pudo cargar la configuración` + lista de errores) | Sin cambios: sigue en la pantalla principal, porque sin JSON válido no hay app. |
 | Tarjeta «Avisos de configuración» (global) | **Menú → Avisos de configuración** (lista completa) + insignia con contador en el botón **Menú**. |
-| Tarjeta «Elige un cliente» | Sin cambios en la pantalla principal cuando no hay cliente. |
+| Tarjeta «Elige un cliente» | `EmptyState`: «Elige un cliente para empezar» cuando no hay cliente. |
 | `ClientSelect` | Encabezado compacto (selector inline). |
 | `WorkspacePanel` | Pantalla principal, bloque **Lista de archivos** (sin el selector de archivos ni el resumen, que suben de nivel). |
 | `PairingPanel` | Panel **Emparejar** (solo perfiles con `pairsWith`). |
@@ -77,42 +81,44 @@ flujo y sin bloquear (sin cambios).
 | Aviso de nombres repetidos + explicación | Línea de aviso crítico con **Revisar** → panel **Resumen del ZIP** (ahí están los botones «Agregar sufijo»). |
 | Aviso de error de emparejamiento | Se conserva en la lista, junto a la tarjeta que lo provocó (aviso local temporal). |
 | Aviso de archivos duplicados omitidos + botón **Entendido** | Se conserva en la lista, justo después de cargar (aviso local descartable). |
-| Encabezado **Sin asignar (N)** + texto «Todos los archivos tienen…» | Sin cambios dentro de la lista. |
-| Encabezado **Asignados (N)** | Sin cambios dentro de la lista. |
-| Estado vacío «Aún no has agregado archivos.» | Sin cambios dentro de la lista. |
+| Encabezado **Sin asignar (N)** + texto «Todos los archivos tienen…» | Grupo **Sin asignar** con contador compacto; el texto «todos asignados» se retira porque los grupos por documento lo hacen evidente. |
+| Encabezado **Asignados (N)** | Se reemplaza por **un grupo por documento** con sus archivos y contador, en el orden del perfil. |
+| Estado vacío «Aún no has agregado archivos.» | `EmptyState`: «Agrega tus archivos para empezar» con ayuda breve. |
 | `ImagePreview` (vista ampliada) | Sin cambios; se abre desde las tarjetas y desde el panel **Emparejar**. |
 
-### 2.4 `FileCard.vue` y `RenameField.vue` (sin rediseño en 12A)
+### 2.4 `FileCard.vue` y `RenameField.vue` (rediseño en 12B)
 
 | Elemento actual | Destino nuevo |
 | --- | --- |
-| Miniatura / vista ampliada y botón **Ver** | Sin cambios (lista y panel **Emparejar**). |
-| Botón **Abrir** (PDF/XML/otros) | Sin cambios. |
-| Nombre final, tipo MIME, tamaño | Sin cambios en la tarjeta (el rediseño es 12B). |
-| Insignias **Convertido a PDF**, tamaños antes/después | Sin cambios. |
-| Texto «Original: … → Final: …» | Sin cambios. |
-| Insignias **Asignado**, **Sin asignar**, **Nombre automático**, **Fuera del ZIP** | Sin cambios. |
-| Avisos HEIC, vista previa fallida, conversión no disponible, PDF más pesado, error de conversión | Sin cambios. |
-| Avisos de pareja inválida, sufijo automático, nombre truncado | Sin cambios. |
-| Nota de nombre manual/restaurado + **Usar nombre automático** | Sin cambios. |
-| Progreso «Convirtiendo a PDF…» | Sin cambios. |
-| Aviso de colisión + **Agregar sufijo (2)** | Sin cambios en la tarjeta; además la colisión se resume en la línea de aviso crítico. |
-| `RenameField` completo (título, original, campo, extensión fija, ayuda, error, vista previa, sugerencias, **Aceptar**, **Cancelar**, **Restaurar nombre original**) | Sin cambios. |
-| Selector **¿Qué documento es?** | Sin cambios. |
-| Selector **Emparejar con: …** + vista previa de la pareja | Sin cambios. |
-| Casilla **Incluir en el ZIP** | Sin cambios. |
-| Botones **Convertir a PDF**, **Deshacer conversión**, **Renombrar**, **Quitar** | Sin cambios. |
+| Miniatura / vista ampliada | Miniatura compacta de 48–56 px; toca para ampliar. En PDF/XML/otros, el ícono abre el archivo. |
+| Botón **Abrir** (PDF/XML/otros) | El ícono de la tarjeta abre el archivo; **Abrir archivo** también está en **Más opciones**. |
+| Nombre final, tipo MIME, tamaño | Nombre final con recorte a dos líneas y nombre completo en `title`; debajo, solo el tamaño. El tipo se representa con el ícono/miniatura. |
+| Insignias **Convertido a PDF**, tamaños antes/después | Insignia corta **Convertido a PDF**; el detalle de tamaños se retira de la tarjeta. |
+| Texto «Original: … → Final: …» | Se retira; el nombre final ya está en la tarjeta y en el **Resumen del ZIP**. El original se conserva en el editor de renombrado. |
+| Insignias **Asignado**, **Sin asignar**, **Nombre automático**, **Fuera del ZIP** | Insignias cortas: **Sin asignar**, **Nombre repetido**, **Convertido a PDF**, **Nombre automático (2)** y **HEIC: sin vista previa**. |
+| Avisos HEIC, vista previa fallida, conversión no disponible, PDF más pesado, error de conversión | Solo se conserva el **error de conversión** (es accionable). HEIC queda como insignia; el resto se resume en el **Resumen del ZIP**. |
+| Avisos de pareja inválida, sufijo automático, nombre truncado | Nota de una línea junto al selector de emparejamiento; el sufijo se ve en la insignia **Nombre automático (2)**. |
+| Nota de nombre manual/restaurado + **Usar nombre automático** | Nota breve en la tarjeta; **Usar nombre automático** vive en **Más opciones**. |
+| Progreso «Convirtiendo a PDF…» | Sin cambios (estado local de la tarjeta). |
+| Aviso de colisión + **Agregar sufijo (2)** | Insignia **Nombre repetido** en la tarjeta; **Agregar sufijo (2)** en **Más opciones** y en el **Resumen del ZIP**. |
+| `RenameField` completo (título, original, campo, extensión fija, ayuda, error, vista previa, sugerencias, **Aceptar**, **Cancelar**, **Restaurar nombre original**) | Sin cambios; se abre inline desde **Renombrar** y conserva foco, scroll y chips. |
+| Selector **¿Qué documento es?** | Sin cambios; sigue visible en la tarjeta compacta. |
+| Selector **Emparejar con: …** + vista previa de la pareja | Sin cambios; visible solo en perfiles con `pairsWith`. |
+| Casilla **Incluir en el ZIP** | **Más opciones**. |
+| Botones **Convertir a PDF**, **Deshacer conversión**, **Renombrar** | Siempre visibles. **Convertir/Deshacer** solo aparece en JPEG/PNG o cuando hay conversión. |
+| Botón **Quitar** | **Quitar archivo** en **Más opciones**, con la misma confirmación nativa. |
+| — | Nuevo **Más opciones (⋯)** con `aria-expanded`: incluir en el ZIP, abrir archivo, restaurar nombre original, usar nombre automático, agregar sufijo y quitar. |
 
 ### 2.5 `SlotChecklist.vue` y `SlotItem.vue`
 
 | Elemento actual | Destino nuevo |
 | --- | --- |
-| Tarjeta «Documentos de la entrega» + texto explicativo | Panel **Documentos** (mismo contenido). |
+| Tarjeta «Documentos de la entrega» + texto explicativo | Panel **Documentos**; el título lo pone el encabezado de la hoja, sin repetir `<h2>`. |
 | Barra de progreso, texto `X de Y documentos listos`, `Requeridos: X de Y` | Se conserva en el panel **Documentos**; la franja de la pantalla principal muestra el resumen de una línea. |
 | Lista de documentos (`SlotItem`) | Sin cambios dentro del panel **Documentos**. |
 | Insignias **Requerido/Opcional**, **Múltiple**, **Listo/Falta/Sin archivo** | Sin cambios. |
-| Nombres de archivos asignados y «Sin archivos asignados.» | Sin cambios. |
-| Aviso de documento simple con varios archivos | Sin cambios. |
+| Nombres de archivos asignados y «Sin archivos asignados.» | El slot muestra **íconos de tipo y conteos**, no los nombres finales (viven en las tarjetas y en el **Resumen del ZIP**). |
+| Aviso de documento simple con varios archivos | Se retira del slot; el exceso se resume en el **Resumen del ZIP** como advertencia. |
 | Contador múltiple − / +, texto de marcas manuales | Sin cambios. |
 | Casilla «Marcar como listo sin archivo» | Sin cambios. |
 | Avisos «Falta marcar: …», «Opcionales sin marcar: …», «Checklist completo.» | Sin cambios dentro del panel **Documentos**. |
@@ -121,9 +127,9 @@ flujo y sin bloquear (sin cambios).
 
 | Elemento actual | Destino nuevo |
 | --- | --- |
-| Tarjeta «Resumen del ZIP» + texto | Panel **Resumen del ZIP**. |
+| Tarjeta «Resumen del ZIP» + texto | Panel **Resumen del ZIP**; el título lo pone el encabezado de la hoja, sin repetir `<h2>`. |
 | Filas **Nombre del ZIP** y **Total / N archivos · tamaño** | Panel **Resumen del ZIP**. |
-| Encabezado **Archivos incluidos (N)**, lista con nombre/documento/tamaño, insignia **Sin asignar**, estado vacío | Panel **Resumen del ZIP**. |
+| Encabezado **Archivos incluidos (N)**, lista con nombre/documento/tamaño, insignia **Sin asignar**, estado vacío | Panel **Resumen del ZIP**; se retiran el contador del encabezado y la insignia **Sin asignar** duplicada. |
 | Bloqueos (`No se puede generar…`) y lista | Panel **Resumen del ZIP** + línea de aviso crítico con **Revisar** en la pantalla principal. |
 | Colisiones y botones **Agregar sufijo a …** | Panel **Resumen del ZIP**. |
 | Advertencias (no bloquean) | Panel **Resumen del ZIP** + insignia ámbar en el chip del ZIP. |
@@ -145,7 +151,7 @@ flujo y sin bloquear (sin cambios).
 
 | Elemento actual | Destino nuevo |
 | --- | --- |
-| Tarjeta «Datos del XML» | Panel **Datos del XML** (perfiles sin SAT) o **XML y SAT** (perfiles con SAT). |
+| Tarjeta «Datos del XML» | Panel **Datos del XML** (perfiles sin SAT) o **XML y SAT** (perfiles con SAT); el título lo pone el encabezado de la hoja. |
 | Archivo leído, «Leyendo el XML…», error + ayuda | Se conservan en ambos paneles. |
 | Sufijo del UUID destacado + **Copiar sufijo** | Se conserva en ambos paneles. |
 | UUID completo, RFC Emisor, RFC Receptor + botones Copiar | Se conservan en ambos paneles. |
@@ -160,7 +166,7 @@ flujo y sin bloquear (sin cambios).
 
 | Elemento actual | Destino nuevo |
 | --- | --- |
-| Tarjeta «Emparejamiento de documentos» + texto | Panel **Emparejar** (solo perfiles con `pairsWith`). |
+| Tarjeta «Emparejamiento de documentos» + texto | Panel **Emparejar** (solo perfiles con `pairsWith`); el título lo pone el encabezado de la hoja. Los nombres y avisos se conservan aquí porque son necesarios para emparejar. |
 | Título por sección `destino ↔ origen`, avisos, grupos con miniaturas/nombres | Sin cambios dentro del panel. |
 | «Todavía no hay archivos emparejados.» | Sin cambios. |
 | Listas **sin emparejar / sin pareja** con conteos | Sin cambios. |
@@ -172,7 +178,7 @@ flujo y sin bloquear (sin cambios).
 
 | Elemento actual | Destino nuevo |
 | --- | --- |
-| Tarjeta «Correo» + texto «Datos precargados de …» | Panel **Correo**. |
+| Tarjeta «Correo» + texto «Datos precargados de …» | Panel **Correo**; el título lo pone el encabezado de la hoja, sin repetir `<h2>`. |
 | **Para**: etiqueta con contador, Copiar, chips con quitar, aviso sin destinatarios, campo + **Agregar**, errores de inválidos/duplicados | Sin cambios dentro del panel. |
 | **CC**: etiqueta con contador, Copiar, chips, ayuda, campo + **Agregar**, errores, **Restaurar destinatarios del perfil** | Sin cambios dentro del panel. |
 | **Asunto**: etiqueta, Copiar, campo, ayuda automático/manual, aviso de variables, **Restaurar asunto automático** | Sin cambios dentro del panel. |
@@ -189,7 +195,20 @@ flujo y sin bloquear (sin cambios).
 | Error global descartable | Sin cambios. |
 | Vista ampliada de imagen | Sin cambios; z-index por encima del panel. |
 
-## 3. Nuevos elementos de 12A
+## 3. Repeticiones eliminadas y ubicación final
+
+| Dato | Antes se veía en | Ubicación final |
+| --- | --- | --- |
+| Advertencias y bloqueos del ZIP | Lista de archivos, chip, línea de aviso y resumen | Solo **Resumen del ZIP**; la franja/insignias solo señalan que hay algo que revisar. |
+| Nombres finales de archivos | Tarjeta, checklist/`SlotItem`, resumen del ZIP | Tarjeta y **Resumen del ZIP**. El slot muestra íconos y conteos. |
+| UUID y RFC | Panel **Datos del XML** y ayuda SAT | Solo **Datos del XML**; la ayuda SAT oculta sus campos en modo combinado. |
+| Estado del ZIP | Barra fija, tarjeta de resumen y avisos | Solo la **barra fija**; el resumen muestra el plan y los bloqueos. |
+| Progreso del checklist | Franja, chip **Documentos** y panel **Documentos** | Franja (una línea) y panel **Documentos**. El chip solo abre el panel. |
+| Correo (Para/CC/Asunto) | Panel **Correo** y antigua tarjeta del ZIP | Solo panel **Correo** y chip resumen `Para N · CC N`. |
+| Títulos de panel | Encabezado de la hoja + `<h2>` interno | Solo el encabezado de la hoja. |
+| Contador de archivos incluidos | Encabezado del resumen y filas con insignia **Sin asignar** | El resumen ya lista cada archivo con su documento; se retiran el contador y la insignia duplicada. |
+
+## 4. Nuevos elementos de 12A y 12B
 
 | Elemento | Dónde | Fuente |
 | --- | --- | --- |
@@ -199,12 +218,17 @@ flujo y sin bloquear (sin cambios).
 | `BottomSheet` reutilizable | Todos los paneles | Componente nuevo. |
 | `AppMenu` | Panel **Menú** | Componente nuevo. |
 | `stores/ui.ts` | Estado visual de panel y menú | Store nuevo, sin persistencia. |
+| `EmptyState.vue` | Pantalla sin cliente y lista sin archivos | Componente nuevo con SVG inline, sin dependencias. |
+| `buildFileBadges` | Tarjeta de archivo | `services/uiSummary.ts` (puro, 12B). |
+| `buildPairingNameNote` | Tarjeta de archivo emparejada | `services/uiSummary.ts` (puro, 12B). |
 
-## 4. Lo que no cambia (comprobación)
+## 5. Lo que no cambia (comprobación)
 
-- `src/services/*` y `src/stores/*` existentes: sin cambios de lógica.
+- `src/services/*` y `src/stores/*` existentes: sin cambios de lógica; solo se
+  agregaron funciones puras de presentación en `services/uiSummary.ts`.
 - `src/data/clients.json`: sin cambios.
 - Reglas de nombres, colisiones, emparejamiento, CFDI, correo, ZIP y PWA:
   intactas.
-- Las 251 pruebas existentes: intactas y en verde.
+- Las 270 pruebas existentes: intactas y en verde (283 en total con las 13
+  nuevas de la tarjeta).
 - Sin dependencias nuevas y sin `localStorage`.

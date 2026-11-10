@@ -1,6 +1,6 @@
 # AGENTS.md — Empaquetador de entregas (PWA mobile-first, Vue 3, sin backend)
 
-> **Estado del proyecto:** los hitos 1 a 11 y el **Hito 12A** (refactor visual en pantalla principal y paneles) están completos; el **Hito 12B** queda pendiente y no se ha iniciado. **`docs/PROGRESS.md` es la fuente de verdad** sobre lo implementado y verificado; si este documento contradice `PROGRESS.md`, manda `PROGRESS.md`. Las secciones de plan (hitos, criterios de aceptación y fuera de alcance) se conservan como contexto histórico.
+> **Estado del proyecto:** los hitos 1 a 11 y el **refactor visual 12A + 12B** (pantalla principal compacta, paneles tipo hoja inferior y tarjetas de archivo compactas) están completos. **`docs/PROGRESS.md` es la fuente de verdad** sobre lo implementado y verificado; si este documento contradice `PROGRESS.md`, manda `PROGRESS.md`. Las secciones de plan (hitos, criterios de aceptación y fuera de alcance) se conservan como contexto histórico.
 >
 > Documento de contexto e instrucciones para un agente de IA (OpenCode). Léelo COMPLETO antes de escribir código. Nada de lo descrito aquí es opcional salvo que se indique. Si algo es ambiguo, NO inventes: deja un `TODO` documentado y continúa con la opción más simple y reversible.
 
@@ -48,7 +48,7 @@ De arriba hacia abajo, la pantalla principal tiene:
 
 1. **Encabezado compacto:** nombre de la app, selector de cliente y botón **Menú**. Al elegir cliente se carga su perfil (documentos, correos y asunto); si hay trabajo en curso, se pide la confirmación nativa de siempre.
 2. **Franja de progreso** de una línea («X de Y documentos listos», faltantes y bloqueos) que abre el panel **Documentos**.
-3. **Acciones de carga:** **Agregar archivos** (`<input type="file" multiple>`) y **Tomar foto** (`capture="environment"`). Los archivos aparecen en la lista agrupados como siempre (**Sin asignar** / **Asignados**) con miniatura o ícono, nombre, tipo y tamaño.
+3. **Acciones de carga:** **Agregar archivos** (`<input type="file" multiple>`) y **Tomar foto** (`capture="environment"`). Los archivos aparecen en **tarjetas compactas** (miniatura o ícono de 48–56 px, nombre final a dos líneas, tamaño y selector de documento), agrupadas en **Sin asignar** y un grupo por documento. Cada tarjeta muestra **Renombrar** y **Convertir a PDF**/**Deshacer conversión** siempre visibles, e insignias cortas de estado; lo secundario vive en **Más opciones (⋯)**.
 4. **Chips de herramientas:** **Documentos**, **Correo** (`Para N · CC N`), **Datos del XML** o **XML y SAT**, **Resumen del ZIP** e **Emparejar** solo si el perfil declara `pairsWith`. Cada chip resume su estado con insignias (faltantes, avisos ámbar, bloqueos rojos). Los perfiles con `showSatHelper` usan un único panel **XML y SAT**, sin duplicar los campos del UUID ni los RFC.
 5. **Línea de aviso crítico:** si el ZIP está bloqueado, un solo renglón con **Revisar** que abre el panel **Resumen del ZIP**.
 6. **Barra fija inferior:** acción primaria alterna **Generar ZIP** / **Descargar ZIP**, acción secundaria **Abrir Gmail con el correo listo** y una línea de estado del paquete (listo, desactualizado, bloqueado). No hay botón Compartir.
@@ -57,13 +57,15 @@ De arriba hacia abajo, la pantalla principal tiene:
 Dentro de los paneles se conservan todas las funciones ya descritas en las secciones siguientes:
 
 - **Documentos** (manual): cada documento del perfil es un **espacio (slot)**; el usuario **asigna manualmente** cada archivo (la app no adivina qué es). Los slots pueden quedar vacíos: el checklist muestra qué falta, pero **no bloquea**.
-- **Por archivo:** ver (miniatura o abrir PDF), **renombrar** (sección 7) y, si es imagen, **Convertir a PDF** por archivo (sección 11).
+- **Por archivo:** la tarjeta compacta muestra miniatura o ícono, nombre final, tamaño y selector de documento; **Renombrar** (sección 7) y **Convertir/Deshacer PDF** (sección 11) están siempre visibles. **Más opciones** agrupa incluir en el ZIP, abrir, restaurar nombre, usar nombre automático, sufijo y quitar con confirmación.
 - **Datos del XML** o **XML y SAT** (secciones 8 y 10): datos extraídos con botones de copiar.
 - **Correo** (sección 9): destinatarios, CC y asunto precargados, **siempre editables**.
-- **Resumen del ZIP** (sección 10): archivos incluidos, advertencias, bloqueos y botones de sufijo; **Generar/Descargar** y **Abrir Gmail** viven en la barra fija.
+- **Resumen del ZIP** (sección 10): única ubicación de las advertencias completas, archivos incluidos, bloqueos y botones de sufijo; **Generar/Descargar** y **Abrir Gmail** viven en la barra fija.
 - **Emparejar** (sección 5.2): solo para perfiles con `pairsWith`.
 
 Los paneles miden como máximo **92 dvh**, tienen scroll interno, título y **Cerrar** (≥44 px), scrim, foco, `Escape`, cierre con el gesto/tecla Atrás de Android y bloqueo del scroll de fondo. Solo hay un panel abierto a la vez y el borrador del correo se conserva al cambiar de panel; al cambiar de cliente los paneles se cierran y el estado visual se reinicia con «Empezar de nuevo».
+
+**Regla de repeticiones:** cada dato tiene una sola ubicación principal. Las advertencias completas viven solo en **Resumen del ZIP**; los nombres finales, en la tarjeta y el resumen; el UUID/RFC, solo en **Datos del XML**; el estado del ZIP, solo en la barra fija; el progreso, en la franja y **Documentos**; el correo, en su panel. Los paneles no repiten su `<h2>` porque el encabezado de la hoja ya lo muestra. La única excepción intencional es el panel **Emparejar**, que conserva nombres y avisos porque los necesita para emparejar.
 
 ## 5. Clientes (datos a cargar en el JSON)
 
