@@ -1,13 +1,13 @@
 # PROGRESS — Empaquetador de entregas
 
 > Seguimiento de los hitos de `AGENTS.md` (sección 14). Última revisión:
-> **9 de noviembre de 2026**, rama `main`, commit vigente **`31713d9`**.
-> El refactor visual **12A + 12B ya se fusionó a `main`** en el merge
-> **`4516d6c`**.
+> **10 de noviembre de 2026**, rama `docs-pulido`, commit de código **`6fb1454`**
+> (Hito 13). La rama parte de `main` en **`31713d9`**; el refactor visual
+> **12A + 12B ya se fusionó a `main`** en el merge **`4516d6c`**.
 >
 > Este documento se **comprimió al cerrar el Hito 11**: los hitos 1–8 quedan
 > como resumen ejecutivo (el detalle completo está en el historial de Git); los
-> hitos 9–12B conservan el detalle técnico. Las decisiones, limitaciones y el
+> hitos 9–13 conservan el detalle técnico. Las decisiones, limitaciones y el
 > historial de commits se mantienen completos.
 >
 > Criterio de verificación:
@@ -36,26 +36,29 @@
 | 11 | Pulido PWA, robustez móvil, accesibilidad, documentación y despliegue | Completado |
 | 12A | Refactor visual: pantalla principal compacta y paneles tipo hoja inferior | Completado |
 | 12B | Segunda parte del refactor visual: tarjetas compactas y auditoría de repeticiones | Completado |
+| 13 | Auto-asignación del XML y de la factura por UUID del CFDI | Completado |
 
 **El refactor visual está completo y fusionado a `main`** (merge `4516d6c`).
-No queda pendiente de código; lo que falta es verificación en el dispositivo
-real y en producción (ver sección 10).
+El **Hito 13** está implementado en la rama `docs-pulido` (commit de código
+`6fb1454`) y aún no se fusiona a `main`. No queda pendiente de código de los
+hitos cerrados; lo que falta es verificación en el dispositivo real y en
+producción (ver sección 11).
 
-### Verificación vigente (9 de noviembre de 2026, `main`)
+### Verificación vigente (10 de noviembre de 2026, `docs-pulido`)
 
-Datos obtenidos de la rama `docs-pulido`, creada desde `main` (`31713d9`), antes
-de editar la documentación:
+Datos obtenidos de la rama `docs-pulido` con el código del Hito 13
+(`6fb1454`), antes de editar la documentación:
 
-- `npm run test:run`: **25 archivos, 283 pruebas, todas en verde**.
+- `npm run test:run`: **27 archivos, 318 pruebas, todas en verde**.
 - `npm run lint`: **sin hallazgos**.
 - `npm run build`: **sin errores** (`vue-tsc --noEmit` + `vite build`).
-- Bundle inicial `index-C5QciLLN.js`: **193.26 kB** (gzip 65.53 kB).
+- Bundle inicial `index-BFNn2mPU.js`: **197.78 kB** (gzip 66.91 kB).
 - CSS `index-BkTqPh3w.css`: **32.43 kB** (gzip 5.96 kB).
 - Chunk dinámico de `pdf-lib` `es-Cpn2QuqF.js`: **428.46 kB** (gzip 178.44 kB).
 - Chunk dinámico de `fflate` `browser-BRcLThYK.js`: **11.30 kB** (gzip 5.17 kB).
 - Chunk de `workbox-window` `workbox-window.prod.es5-Bd17z0YL.js`: **5.65 kB**
   (gzip 2.20 kB).
-- Precache del service worker: **12 entradas, 656.65 KiB**, incluye
+- Precache del service worker: **12 entradas, 661.06 KiB**, incluye
   `assets/es-Cpn2QuqF.js` (pdf-lib) y `assets/browser-BRcLThYK.js` (fflate), así
   que convertir a PDF y generar el ZIP funcionan sin conexión tras la primera
   visita.
@@ -91,7 +94,10 @@ Los números del cierre del Hito 11 se conservan en la sección 6 como históric
 | `f8b05e9` | `chore(clients)`: actualiza las direcciones de correo en `src/data/clients.json` (1 archivo, +135/−25). |
 | `4516d6c` | **Merge de `ui-refactor` a `main`** (31 archivos, +3158/−724); integra 12A, 12B, la documentación y el cambio de correos. |
 | `31713d9` | `test`: desacoplar las pruebas del `clients.json` real (2 archivos, +59/−12). Commit vigente de `main`. |
-| «commit de esta documentación» | Actualización de la documentación (rama `docs-pulido`). El hash no se puede conocer antes de crearlo; queda registrado en el historial de Git. |
+| `56779d1` | `docs`: alinear `AGENTS.md` y `README.md` con el estado real de `main` (2 archivos, +208/−75). |
+| `6e3a57c` | `docs`: actualizar `PROGRESS.md` y `UI-MIGRACION.md` al merge de `main` (2 archivos, +159/−69). |
+| `6fb1454` | Hito 13: auto-asignación de XML y factura por UUID (19 archivos, +1222/−20). |
+| «commit de esta documentación» | Actualización de la documentación del Hito 13 (rama `docs-pulido`). El hash no se puede conocer antes de crearlo; queda registrado en el historial de Git. |
 
 El commit de documentación del Hito 11 es `b6410e4`. No es posible verificar
 desde el historial si el Hito 1 se desarrolló antes de inicializar Git; lo
@@ -675,7 +681,99 @@ Modificados: `src/components/FileCard.vue`, `WorkspacePanel.vue`, `SlotItem.vue`
   abierto, los toques accidentales y el teclado en el Galaxy A33 quedan **No
   verificados** desde el repositorio.
 
-## 9. Decisiones técnicas vigentes
+## 9. Hito 13 — Auto-asignación de XML y factura por UUID
+
+**Fecha:** 10 de noviembre de 2026. **Rama:** `docs-pulido` (aún no fusionada a
+`main`). **Commit del código:** `6fb1454`.
+
+### Resultado funcional
+
+- Al agregar archivos, si hay un **XML sin asignar** y el perfil tiene un
+  documento con `isCfdiSource`, la app lo asigna a ese slot. Si el destino ya
+  tiene un XML, el nuevo queda **sin asignar** y se avisa; nunca se reemplaza.
+- Cuando el CFDI ya está leído, la app busca un **PDF sin asignar** cuyo nombre
+  original (sin extensión, recortando espacios y sin distinguir mayúsculas)
+  coincida con el **UUID completo**. Solo asigna el primero; si hay varios,
+  avisa. Solo aplica al documento con `matchCfdiUuid: true`.
+- Funciona **sin importar el orden**: el PDF puede llegar antes, después o en el
+  mismo lote que el XML. Un `watch` sobre el UUID completa la evaluación cuando
+  la lectura asíncrona del CFDI termina.
+- **Nunca sobrescribe** una asignación existente. Si el usuario desasigna o
+  reasigna a mano un archivo que había sido auto-asignado, se marca
+  `autoAssignOptOut` y la app no vuelve a tocarlo. La marca se limpia al quitar
+  el archivo o al reiniciar/cambiar de cliente.
+- Avisos **no bloqueantes** en `.app-notices` con `role="status"`: uno por
+  evento, descartable y con cierre automático a los 8 segundos. La tarjeta
+  muestra la insignia corta **Auto**. No hay panel, chip ni botón nuevos.
+- Los cuatro perfiles marcan su documento **Factura** con `matchCfdiUuid: true`.
+  No se modificaron correos, asuntos ni otras reglas de negocio.
+
+### Archivos
+
+Nuevos: `src/services/autoAssign.ts` (detección, normalización y planes puros),
+`src/stores/autoAssign.ts` (orquestación), `src/components/AppNotice.vue`,
+`src/services/autoAssign.test.ts` (19 pruebas) y `src/stores/autoAssign.test.ts`
+(8 pruebas).
+
+Modificados: `src/stores/workspace.ts` y `src/types/workspace.ts` (opt-out y
+`autoAssigned`), `src/services/workspace.ts` (valores iniciales),
+`src/services/validation.ts` y su prueba (7 pruebas nuevas),
+`src/services/clients.ts` y `src/types/client.ts` (`matchCfdiUuid`),
+`src/stores/notices.ts` (avisos informativos), `src/components/FileCard.vue`,
+`src/components/WorkspacePanel.vue`, `src/App.vue`, `src/services/uiSummary.ts`
+y su prueba de tarjeta (insignia **Auto**), y `src/data/clients.json` (solo
+`matchCfdiUuid`). Sin dependencias nuevas.
+
+### Modelo de datos y reglas
+
+- `WorkFile.autoAssigned` indica que la asignación la hizo la app;
+  `WorkFile.autoAssignOptOut` recuerda que el usuario la deshizo a mano.
+- `assignFile(id, slotKey, origin = 'manual')` recibe `'auto'` solo desde el
+  store de auto-asignación. La asignación manual de un archivo auto-asignado
+  activa el opt-out.
+- `DocumentDefinition.matchCfdiUuid` es opcional. La validación exige **máximo
+  un documento por cliente**, de tipo `pdf` y `multiple: false`; si se omite
+  `kind`, se infiere `pdf`. Si el cliente no tiene `isCfdiSource`, solo advierte.
+  `resolveClient` normaliza el campo a booleano.
+- XML por extensión `.xml` (sin distinguir mayúsculas) o MIME
+  `application/xml` / `text/xml`. PDF por extensión, `kind: 'pdf'` o MIME
+  `application/pdf`.
+- La comparación de nombres es **igualdad estricta** entre la base del nombre
+  original normalizada y el UUID normalizado; no se usan prefijos ni
+  coincidencias parciales.
+- Todo vive en memoria: no hay persistencia nueva.
+
+### Decisiones
+
+- **Servicio puro + store orquestador**: `services/autoAssign.ts` decide y
+  `stores/autoAssign.ts` aplica con `workspace.assignFile`, sin una segunda ruta
+  de asignación.
+- **Disparo en dos puntos**: `WorkspacePanel.handleFiles` llama al store después
+  de `addFiles`, y el `watch` del UUID cubre la lectura asíncrona del CFDI. Unas
+  banderas por lote evitan avisos duplicados.
+- **Avisos en el store existente**: `notices.notify` es independiente del error
+  global; ambos comparten `.app-notices` y no tapan la barra fija ni los paneles.
+- La app **no vuelve a parsear** el XML: reutiliza el UUID que ya expone
+  `stores/cfdi.ts`. Un XML mal formado no asigna factura y conserva su aviso
+  propio.
+
+### Verificación
+
+- `npm run test:run`: **27 archivos, 318 pruebas en verde** (283 existentes
+  intactas + 35 nuevas: 19 del servicio, 8 del store, 7 de validación y 1 de la
+  insignia).
+- `npm run lint`: **sin hallazgos**.
+- `npm run build`: **sin errores**; bundle inicial `index-BFNn2mPU.js`
+  **197.78 kB** (gzip 66.91 kB), CSS **32.43 kB** (gzip 5.96 kB), pdf-lib
+  428.46 kB, fflate 11.30 kB y `workbox-window` 5.65 kB. Precache: **12
+  entradas, 661.06 KiB**.
+- Los escenarios de orden (PDF antes/después/mismo lote), segundo XML, varios
+  PDF coincidentes, opt-out, idempotencia y reinicio están cubiertos por
+  pruebas con un CFDI ficticio; no se usan correos ni documentos reales.
+- El comportamiento real en el **Galaxy A33** con archivos y nombres de CFDI
+  reales queda **No verificado** desde el repositorio.
+
+## 10. Decisiones técnicas vigentes
 
 Estas convenciones deben respetarse en cambios futuros:
 
@@ -701,8 +799,13 @@ Estas convenciones deben respetarse en cambios futuros:
    excepciones y muestra errores en español con la ruta del problema.
 8. **Herencia de `defaults`** para `cc`, `subjectTemplate`, `body` y
    `zipNameTemplate`; `showSatHelper` es `false` salvo que el cliente lo active.
-9. **Checklist manual y permisivo**: la app no adivina qué archivo es cada cosa;
-   el usuario asigna. `required` solo advierte y nunca bloquea el ZIP.
+9. **Checklist manual y permisivo**: por defecto la app no adivina qué archivo
+   es cada cosa; el usuario asigna. Hay **dos excepciones deterministas** del
+   Hito 13: el **XML** se asigna al documento `isCfdiSource` cuando está libre,
+   y la **factura PDF** se asigna al documento `matchCfdiUuid` cuando su nombre
+   original coincide con el UUID completo. Nunca se sobrescribe una asignación
+   ni se insiste tras un desasignado manual. `required` solo advierte y nunca
+   bloquea el ZIP.
 10. **La asignación de archivos vive en `WorkFile.slotKey`** (store
     `workspace`). `SlotEntry` conserva solo marcas manuales y su `fileId` queda
     reservado. `calculateProgress` recibe los conteos asignados y aplica
@@ -903,8 +1006,30 @@ Estas convenciones deben respetarse en cambios futuros:
     de presentación (`services/uiSummary.ts`). Las pruebas existentes deben
     seguir intactas y en verde; 12A y 12B lo cumplieron (251 → 283 pruebas, sin
     cambios en las anteriores).
+59. **Auto-asignación separada en servicio puro + store**: `services/autoAssign.ts`
+    solo recibe archivos, documentos y UUID, y devuelve un plan
+    (`assignment`, sobrantes, avisos). `stores/autoAssign.ts` aplica el plan con
+    `workspace.assignFile(..., 'auto')`; no existe una segunda ruta de
+    asignación. Se dispara después de `addFiles` y desde un `watch` sobre el
+    UUID del CFDI para cubrir cualquier orden de carga.
+60. **Opt-out explícito**: `WorkFile.autoAssigned` recuerda que la asignación fue
+    de la app; `autoAssignOptOut` se activa cuando el usuario desasigna o
+    reasigna a mano un archivo auto-asignado. Con opt-out la app no vuelve a
+    tocar el archivo; la marca se limpia al quitarlo o reiniciar la entrega.
+    Las asignaciones existentes nunca se sobrescriben.
+61. **Avisos informativos no bloqueantes**: `stores/notices.ts` separa el error
+    global (12 s, `role="alert"`) de los avisos informativos (8 s,
+    `role="status"`, descartables). Se muestra **uno por evento** para no
+    saturar la pantalla; viven en `.app-notices` y no tapan la barra fija ni los
+    paneles. La tarjeta usa una insignia corta **Auto** en lugar de un panel
+    nuevo.
+62. **`matchCfdiUuid` es configuración, no código**: la validación exige un
+    máximo de un documento por cliente, de tipo PDF y no múltiple; si falta
+    `isCfdiSource`, solo advierte. La comparación es igualdad estricta entre la
+    base del nombre original y el UUID, ambos recortados y en minúsculas. La app
+    no reparsea el XML: usa el UUID de `stores/cfdi.ts`.
 
-## 10. Limitaciones y pendientes conocidos
+## 11. Limitaciones y pendientes conocidos
 
 - **HEIC/HEIF** se detecta y se conserva, pero no se previsualiza ni se
   convierte; la tarjeta muestra un aviso para usar JPEG o PNG. No se agregó un
@@ -976,6 +1101,17 @@ Estas convenciones deben respetarse en cambios futuros:
   de 2026**), pero la legibilidad a 360 px con 8–10 tarjetas, el scroll con el
   bloque **Más opciones** abierto, los toques accidentales y el comportamiento
   del teclado no se midieron desde el repositorio.
+- **Auto-asignación del Hito 13**: la lógica y los escenarios de orden están
+  cubiertos por pruebas con un CFDI ficticio, pero el comportamiento en el
+  **Galaxy A33** con **nombres reales de factura y UUID** queda **No
+  verificado** desde el repositorio. La factura solo se asigna si el nombre
+  original coincide **exactamente** con el UUID (recortado y sin distinguir
+  mayúsculas); un nombre distinto la deja sin asignar y solo genera aviso. El
+  XML se detecta por extensión `.xml` o MIME `application/xml`/`text/xml`; un
+  archivo sin extensión y con otro MIME no se reconoce.
+- **Varios XML o varios PDF coincidentes**: se asigna el primero en el orden de
+  carga y se avisa; los demás quedan sin asignar. No hay desempate por contenido
+  ni por fecha.
 - **Pendientes de verificación en el dispositivo**: instalación real de la PWA,
   modo sin conexión, actualización real de la PWA en Vercel, rendimiento con
   8 + 8 archivos pesados, conversión de fotos reales de cámara a PDF, HEIC y
@@ -987,7 +1123,7 @@ Estas convenciones deben respetarse en cambios futuros:
 - La afirmación del Hito 1 sobre haber trabajado sin repositorio Git no se puede
   comprobar retroactivamente; solo se verificó el contenido de los commits.
 
-## 11. Comandos útiles
+## 12. Comandos útiles
 
 ```bash
 npm install                  # instalar dependencias
@@ -1017,6 +1153,8 @@ npx vitest run src/services/pwa.test.ts
 npx vitest run src/services/globalErrors.test.ts
 npx vitest run src/services/uiSummary.test.ts
 npx vitest run src/services/uiSummary.fileCard.test.ts
+npx vitest run src/services/autoAssign.test.ts
+npx vitest run src/stores/autoAssign.test.ts
 
 # Build para una subruta (por ejemplo GitHub Pages)
 VITE_BASE_PATH=/packerium/ npm run build
@@ -1029,7 +1167,7 @@ git log --oneline --stat
 git status --short
 ```
 
-## 12. Instrucciones de mantenimiento de este documento
+## 13. Instrucciones de mantenimiento de este documento
 
 Al terminar cada hito:
 

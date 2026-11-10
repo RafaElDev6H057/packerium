@@ -1,6 +1,6 @@
 # AGENTS.md — Empaquetador de entregas (PWA mobile-first, Vue 3, sin backend)
 
-> **Estado del proyecto:** los hitos 1 a 11 y el **refactor visual 12A + 12B** (pantalla principal compacta, paneles tipo hoja inferior y tarjetas de archivo compactas) están completos. **`docs/PROGRESS.md` es la fuente de verdad** sobre lo implementado y verificado; si este documento contradice `PROGRESS.md`, manda `PROGRESS.md`. Las secciones de plan (hitos, criterios de aceptación y fuera de alcance) se conservan como contexto histórico.
+> **Estado del proyecto:** los hitos 1 a 11, el **refactor visual 12A + 12B** (pantalla principal compacta, paneles tipo hoja inferior y tarjetas de archivo compactas) y el **Hito 13** (auto-asignación de XML y factura por UUID, en la rama `docs-pulido`, commit `6fb1454`) están completos. **`docs/PROGRESS.md` es la fuente de verdad** sobre lo implementado y verificado; si este documento contradice `PROGRESS.md`, manda `PROGRESS.md`. Las secciones de plan (hitos, criterios de aceptación y fuera de alcance) se conservan como contexto histórico.
 >
 > Documento de contexto e instrucciones para un agente de IA (OpenCode). Léelo COMPLETO antes de escribir código. Nada de lo descrito aquí es opcional salvo que se indique. Si algo es ambiguo, NO inventes: deja un `TODO` documentado y continúa con la opción más simple y reversible.
 >
@@ -71,7 +71,7 @@ Fuera del flujo, en la parte superior, viven los **avisos flotantes** de actuali
 
 Dentro de los paneles se conservan todas las funciones ya descritas en las secciones siguientes:
 
-- **Documentos** (manual): cada documento del perfil es un **espacio (slot)**; el usuario **asigna manualmente** cada archivo (la app no adivina qué es). Los slots pueden quedar vacíos: el checklist muestra qué falta, pero **no bloquea**.
+- **Documentos** (manual, con dos excepciones deterministas): cada documento del perfil es un **espacio (slot)**; el usuario **asigna manualmente** cada archivo. La app solo asigna sola el **XML** al documento `isCfdiSource` libre y la **factura PDF** al documento `matchCfdiUuid` cuando el nombre original coincide con el UUID del CFDI (Hito 13); nunca sobrescribe una asignación ni insiste tras un desasignado manual. Los slots pueden quedar vacíos: el checklist muestra qué falta, pero **no bloquea**.
 - **Por archivo:** la tarjeta compacta muestra miniatura o ícono, nombre final, tamaño y selector de documento; **Renombrar** (sección 7) y **Convertir/Deshacer PDF** (sección 11) están siempre visibles. **Más opciones** agrupa incluir en el ZIP, abrir, restaurar nombre, usar nombre automático, sufijo y quitar con confirmación.
 - **Datos del XML** o **XML y SAT** (secciones 5.4 y 8): datos extraídos con botones de copiar.
 - **Correo** (sección 9): destinatarios, CC y asunto precargados, **siempre editables**.
@@ -159,7 +159,7 @@ El agente debe definir tipos TypeScript equivalentes y **validar el JSON al carg
       "subjectTemplate": "BARLET - {uuidSuffix}",
       "showSatHelper": false,
       "documents": [
-        { "key": "factura", "label": "Factura", "kind": "pdf", "required": true, "multiple": false },
+        { "key": "factura", "label": "Factura", "kind": "pdf", "required": true, "multiple": false, "matchCfdiUuid": true },
         { "key": "xml", "label": "XML de la factura", "kind": "xml", "required": true, "multiple": false, "isCfdiSource": true },
         { "key": "oc", "label": "Orden de compra", "required": true, "multiple": false },
         { "key": "remision", "label": "Remisión", "required": true, "multiple": false }
@@ -170,7 +170,7 @@ El agente debe definir tipos TypeScript equivalentes y **validar el JSON al carg
       "name": "OSSA",
       "to": [],
       "documents": [
-        { "key": "factura", "label": "Factura", "required": true, "multiple": false },
+        { "key": "factura", "label": "Factura", "required": true, "multiple": false, "matchCfdiUuid": true },
         { "key": "xml", "label": "XML de la factura", "required": true, "multiple": false, "isCfdiSource": true },
         { "key": "oc", "label": "Órdenes de compra", "required": true, "multiple": true },
         { "key": "remision", "label": "Remisiones", "required": true, "multiple": true, "pairsWith": "oc", "autoRenameTemplate": "Remision {pairedBaseName}" }
@@ -181,7 +181,7 @@ El agente debe definir tipos TypeScript equivalentes y **validar el JSON al carg
       "name": "Dicom",
       "to": [],
       "documents": [
-        { "key": "factura", "label": "Factura", "required": true, "multiple": false },
+        { "key": "factura", "label": "Factura", "required": true, "multiple": false, "matchCfdiUuid": true },
         { "key": "xml", "label": "XML de la factura", "required": true, "multiple": false, "isCfdiSource": true },
         { "key": "oc", "label": "Orden de compra", "required": true, "multiple": false },
         { "key": "remision", "label": "Remisión", "required": true, "multiple": false }
@@ -193,7 +193,7 @@ El agente debe definir tipos TypeScript equivalentes y **validar el JSON al carg
       "to": [],
       "showSatHelper": true,
       "documents": [
-        { "key": "factura", "label": "Factura", "required": true, "multiple": false },
+        { "key": "factura", "label": "Factura", "required": true, "multiple": false, "matchCfdiUuid": true },
         { "key": "xml", "label": "XML de la factura", "required": true, "multiple": false, "isCfdiSource": true },
         { "key": "oc", "label": "Orden de compra", "required": true, "multiple": false },
         { "key": "constancia", "label": "Constancia de recepción", "required": true, "multiple": false },
@@ -211,6 +211,8 @@ Reglas del esquema:
 - `to` y `cc` son **arreglos** (varios destinatarios soportados).
 - `multiple: true` = slot repetible (N archivos).
 - `required` solo afecta al checklist visual/advertencias; **nunca bloquea** generar el ZIP.
+- `isCfdiSource: true` = documento del XML que alimenta el UUID y los RFC.
+- `matchCfdiUuid: true` habilita la **auto-asignación de la factura** (Hito 13): un PDF sin asignar cuyo nombre original coincida con el UUID se asigna a ese documento. Debe ser de tipo `pdf` y `multiple: false`; **máximo un documento por cliente**. Si el cliente no tiene `isCfdiSource`, la validación solo advierte.
 - `pairsWith` + `autoRenameTemplate` habilitan el emparejamiento (OSSA). Debe ser genérico: cualquier cliente futuro puede usarlo.
 - En el `src/data/clients.json` real están los correos de contacto de **todos** los clientes (OSSA, Dicom, JRC y Pipas Ledesma incluidos). Este documento y el README usan correos ficticios como ejemplo; no copies direcciones reales a la documentación ni a las pruebas.
 - Las variables de plantilla soportadas: `{uuidSuffix}`, `{uuid}`, `{rfcEmisor}`, `{rfcReceptor}`, `{clientName}`.
@@ -322,6 +324,7 @@ src/
     email.ts               # Para, CC, asunto y ediciones manuales
     zip.ts                 # generación, estado y firma del ZIP
     pairing.ts             # orquesta emparejamiento con session/workspace
+    autoAssign.ts          # orquesta auto-asignación XML/factura (Hito 13)
     notices.ts             # avisos globales y de configuración
     ui.ts                  # estado visual: panel abierto (sin persistencia)
   services/                # lógica pura, sin Vue ni Pinia
@@ -336,6 +339,7 @@ src/
     imageToPdf.ts          # tamaño, A4, márgenes y colocación
     imageToPdfBrowser.ts   # canvas, createImageBitmap y pdf-lib
     pairing.ts             # grupos, sufijos (2)/(3), truncado y avisos
+    autoAssign.ts          # detección y planes de auto-asignación (Hito 13)
     satHelper.ts           # estado de la ayuda SAT por perfil
     zipPlan.ts             # entradas, total, avisos, bloqueos y colisiones
     zip.ts                 # fflate, procesamiento de uno en uno
@@ -371,6 +375,7 @@ src/
     EmptyState.vue         # estados vacíos
     CopyButton.vue         # botón Copiar reutilizable
     PwaUpdateNotice.vue    # aviso de actualización
+    AppNotice.vue          # aviso informativo no bloqueante
     GlobalErrorNotice.vue  # aviso de error global
   assets/styles/
     main.css               # CSS propio con variables (claro/oscuro)
@@ -406,9 +411,10 @@ Trabaja por hitos pequeños y reporta al terminar cada uno (qué se hizo, cómo 
 12. **Hito 11 — Pulido PWA, pruebas en dispositivo, README, despliegue.** — **Completado**.
 13. **Hito 12A — Pantalla principal compacta y paneles tipo hoja inferior.** — **Completado** (fusionado a `main` en `4516d6c`).
 14. **Hito 12B — Tarjetas compactas y auditoría de repeticiones.** — **Completado** (fusionado a `main` en `4516d6c`).
+15. **Hito 13 — Auto-asignación de XML y factura por UUID:** el XML libre se asigna al documento `isCfdiSource`; la factura PDF se asigna al documento `matchCfdiUuid` cuando su nombre original coincide con el UUID. Avisos no bloqueantes, opt-out manual e insignia **Auto**. — **Completado** (commit `6fb1454` en la rama `docs-pulido`, aún no fusionada a `main`).
 
 > Los pendientes actuales no son de código: son verificaciones en el Galaxy A33 y
-> en producción. Consúltalos en `docs/PROGRESS.md`, sección 10.
+> en producción. Consúltalos en `docs/PROGRESS.md`, sección 11.
 
 ## 15. Criterios de aceptación
 

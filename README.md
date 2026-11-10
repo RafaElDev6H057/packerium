@@ -10,9 +10,11 @@ La app está pensada para usarse casi siempre desde un **Samsung Galaxy A33**
 
 ## Estado
 
-Los hitos 1 a 11, el **Hito 8.1** (retiro de Compartir) y el refactor visual
-12A + 12B están completos. El refactor se fusionó a `main` en el merge
-`4516d6c`; el commit vigente de `main` es `31713d9`. El detalle verificado, las
+Los hitos 1 a 11, el **Hito 8.1** (retiro de Compartir), el refactor visual
+12A + 12B y el **Hito 13** (auto-asignación de XML y factura por UUID) están
+completos. El refactor se fusionó a `main` en el merge `4516d6c`; el commit
+vigente de `main` es `31713d9`. El Hito 13 vive en la rama `docs-pulido`
+(commit de código `6fb1454`) y aún no se fusiona. El detalle verificado, las
 decisiones técnicas y los pendientes viven en
 [`docs/PROGRESS.md`](docs/PROGRESS.md), que es la fuente de verdad del proyecto.
 
@@ -24,6 +26,8 @@ decisiones técnicas y los pendientes viven en
   trabajo, robustez móvil, accesibilidad y documentación.
 - Hitos 12A y 12B: pantalla principal compacta con paneles tipo hoja inferior,
   tarjetas de archivo compactas y una sola ubicación por dato.
+- Hito 13: auto-asignación del XML y de la factura PDF por UUID, con avisos no
+  bloqueantes y opt-out manual.
 
 ## Privacidad
 
@@ -79,9 +83,21 @@ documento.
 
 ### 3. Asignar cada archivo a su documento
 
-En **¿Qué documento es?** elige el slot correspondiente. La app no adivina qué
-es cada archivo: la asignación es manual. Los archivos se agrupan en **Sin
-asignar** y en un grupo por cada documento, en el orden del perfil.
+En **¿Qué documento es?** elige el slot correspondiente. La asignación es
+manual, con dos excepciones deterministas:
+
+- El **XML** se asigna solo al documento del XML (`isCfdiSource`) si está libre.
+  Si ya hay uno, el nuevo queda **sin asignar** y se avisa.
+- La **factura PDF** se asigna sola al documento marcado con
+  `matchCfdiUuid` cuando su **nombre original coincide con el UUID** del CFDI
+  (sin extensión, sin distinguir mayúsculas y recortando espacios). Si hay
+  varios PDF coincidentes, se asigna el primero y se avisa.
+
+La app nunca sobrescribe una asignación existente. Si desasignas o reasignas a
+mano un archivo que se había asignado solo, la app **no vuelve a tocarlo**. Los
+avisos son no bloqueantes, se pueden cerrar y desaparecen solos; la tarjeta del
+archivo auto-asignado muestra la insignia **Auto**. Los archivos se agrupan en
+**Sin asignar** y en un grupo por cada documento, en el orden del perfil.
 
 El checklist combina archivos y marcas manuales. Un documento está listo si
 tiene al menos un archivo asignado o si lo marcaste a mano. **El checklist solo
@@ -130,7 +146,8 @@ se actualiza.
 
 ### 7. Datos del XML (CFDI)
 
-Asigna el XML de la factura a su documento. La app extrae y muestra:
+Asigna el XML de la factura a su documento; si el slot del XML está libre, la
+app lo asigna sola al agregarlo. La app extrae y muestra:
 
 - **Sufijo del UUID**, destacado y con botón de copiar.
 - UUID completo, RFC Emisor y RFC Receptor, cada uno con su botón **Copiar**.
@@ -254,7 +271,8 @@ No hace falta tocar código: agrega un objeto al arreglo `clients` y recarga.
       "label": "Factura",
       "kind": "pdf",
       "required": true,
-      "multiple": false
+      "multiple": false,
+      "matchCfdiUuid": true
     },
     {
       "key": "xml",
@@ -289,6 +307,10 @@ Reglas:
 - `multiple: true`: el slot admite varios archivos.
 - `required`: solo afecta avisos del checklist; nunca bloquea el ZIP.
 - `isCfdiSource: true`: ese XML alimenta el UUID y los RFC del correo.
+- `matchCfdiUuid: true`: la **factura** recibe automáticamente el PDF cuyo
+  nombre original coincide con el UUID. Debe ser `kind: "pdf"` y
+  `multiple: false`; **solo un documento por cliente**. Sin `isCfdiSource` en el
+  cliente, la validación solo advierte.
 - `showSatHelper: true`: muestra la ayuda del SAT. Requiere un documento de
   verificación en el checklist.
 - `pairsWith`: clave del documento con el que se empareja (por ejemplo `"oc"`).
@@ -357,6 +379,12 @@ raíz no lo uses.
   Gmail podría rechazar el adjunto.
 - **Colisiones de nombres.** Bloquean la generación del ZIP hasta aplicar un
   sufijo `(2)`, `(3)`… desde **Más opciones** de la tarjeta o desde el resumen.
+- **Auto-asignación de la factura.** Solo funciona si el **nombre original del
+  PDF coincide exactamente con el UUID** del CFDI (sin extensión, recortado y sin
+  distinguir mayúsculas). Si el nombre es distinto, la factura queda sin asignar
+  y solo se avisa. El XML se detecta por extensión `.xml` o MIME XML. El
+  comportamiento con archivos reales en el Galaxy A33 queda **No verificado**
+  desde el repositorio.
 - **Sin backend ni historial.** No hay cuentas, base de datos ni registro de
   envíos.
 - **Verificación en dispositivo.** La lógica está cubierta por pruebas
@@ -366,7 +394,8 @@ raíz no lo uses.
   flujo Generar ZIP → Descargar → Abrir Gmail con Para, CC y asunto. Siguen
   pendientes de probar la instalación real de la PWA, el modo sin conexión, la
   actualización en Vercel, el rendimiento con 8 + 8 archivos pesados, la
-  conversión de fotos reales de cámara, HEIC y el captcha del SAT.
+  conversión de fotos reales de cámara, HEIC, el captcha del SAT y la
+  auto-asignación con nombres reales de factura y UUID.
 
 ## Estructura del proyecto
 
@@ -377,8 +406,8 @@ src/
   data/clients.json       # perfiles de cliente (fuente de verdad)
   config/                 # constantes de conversión imagen → PDF
   types/                  # tipos de cliente, checklist, archivos, CFDI, pairing
-  services/               # lógica pura: validación, CFDI, nombres, ZIP, PDF…
-  stores/                 # Pinia: sesión, archivos, CFDI, correo, ZIP, pairing, avisos, UI
+  services/               # lógica pura: validación, CFDI, nombres, ZIP, PDF, auto-asignación…
+  stores/                 # Pinia: sesión, archivos, CFDI, correo, ZIP, pairing, auto-asignación, avisos, UI
   composables/            # portapapeles, PWA, protección de trabajo y paneles
   components/             # tarjetas, checklist, correo, ZIP, SAT, menú y avisos
   assets/styles/main.css  # CSS propio con variables (claro/oscuro)
