@@ -6,6 +6,7 @@ import BottomSheet from '@/components/BottomSheet.vue'
 import CfdiInfoPanel from '@/components/CfdiInfoPanel.vue'
 import ClientSelect from '@/components/ClientSelect.vue'
 import EmailForm from '@/components/EmailForm.vue'
+import EmptyState from '@/components/EmptyState.vue'
 import GlobalErrorNotice from '@/components/GlobalErrorNotice.vue'
 import PairingPanel from '@/components/PairingPanel.vue'
 import ProgressStrip from '@/components/ProgressStrip.vue'
@@ -194,12 +195,16 @@ function openZipPanel(): void {
           </div>
         </template>
 
-        <section v-else class="card card--muted" aria-labelledby="no-client-title">
-          <h2 id="no-client-title" class="card__title">Elige un cliente</h2>
-          <p class="card__text">
-            Al seleccionarlo verás su checklist de documentos, podrás agregar
-            archivos y asignarlos.
-          </p>
+        <section
+          v-else
+          class="card card--muted"
+          aria-label="Elige un cliente para empezar"
+        >
+          <EmptyState
+            kind="client"
+            title="Elige un cliente para empezar"
+            text="Verás sus documentos, correos y asunto; después agrega los archivos."
+          />
         </section>
       </template>
     </main>

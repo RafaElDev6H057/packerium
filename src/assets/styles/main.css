@@ -374,6 +374,10 @@ code {
   line-height: 1.3;
 }
 
+.card__title--compact {
+  font-size: 1rem;
+}
+
 .card__text {
   margin-top: 6px;
   color: var(--text-muted);
@@ -396,7 +400,7 @@ code {
 
 .field__label {
   color: var(--text-muted);
-  font-size: 0.85rem;
+  font-size: 0.875rem;
   font-weight: 650;
 }
 
@@ -432,7 +436,7 @@ code {
 .hint {
   margin-top: 12px;
   color: var(--text-muted);
-  font-size: 0.82rem;
+  font-size: 0.875rem;
   overflow-wrap: anywhere;
 }
 
@@ -605,14 +609,14 @@ code {
 .badge {
   display: inline-flex;
   align-items: center;
-  padding: 2px 10px;
+  padding: 1px 8px;
   border: 1px solid var(--border);
   border-radius: 999px;
   color: var(--text-muted);
-  font-size: 0.72rem;
+  font-size: 0.875rem;
   font-weight: 650;
-  letter-spacing: 0.04em;
-  line-height: 1.6;
+  letter-spacing: 0.02em;
+  line-height: 1.5;
   text-transform: uppercase;
 }
 
@@ -634,6 +638,18 @@ code {
 .badge--ready {
   border-color: color-mix(in srgb, var(--success) 45%, transparent);
   color: var(--success);
+}
+
+.badge--warning {
+  border-color: color-mix(in srgb, var(--warning-border) 75%, transparent);
+  background: var(--warning-bg);
+  color: var(--warning-text);
+}
+
+.badge--info {
+  border-color: color-mix(in srgb, var(--accent) 40%, transparent);
+  background: color-mix(in srgb, var(--accent) 8%, var(--surface));
+  color: var(--accent-strong);
 }
 
 /* --- Acciones y campos compactos (Hito 3) --- */
@@ -754,19 +770,64 @@ code {
 }
 
 .workspace-heading {
-  margin: 20px 0 10px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 18px 0 8px;
   font-size: 0.95rem;
   line-height: 1.3;
 }
 
-.workspace-empty {
-  margin-top: 16px;
-  padding: 14px;
-  border: 1px dashed var(--border);
-  border-radius: 12px;
+.workspace-heading__count {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 24px;
+  height: 24px;
+  padding: 0 7px;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  background: var(--surface-muted);
   color: var(--text-muted);
-  font-size: 0.88rem;
+  font-size: 0.8125rem;
+  font-weight: 700;
+  letter-spacing: 0;
+  text-transform: none;
+}
+
+.file-group + .file-group {
+  margin-top: 4px;
+}
+
+.empty-state {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  padding: 20px 12px 8px;
+  color: var(--text-muted);
   text-align: center;
+}
+
+.empty-state__icon {
+  width: 40px;
+  height: 40px;
+  margin-bottom: 4px;
+  color: var(--accent);
+  opacity: 0.8;
+}
+
+.empty-state__title {
+  color: var(--text);
+  font-size: 1rem;
+  font-weight: 700;
+  line-height: 1.35;
+}
+
+.empty-state__text {
+  max-width: 34ch;
+  font-size: 0.875rem;
+  line-height: 1.4;
 }
 
 /* --- Tarjetas de archivo (Hito 3) --- */
@@ -780,8 +841,8 @@ code {
 .file-card {
   display: flex;
   flex-direction: column;
-  gap: 12px;
-  padding: 14px;
+  gap: 10px;
+  padding: 12px;
   border: 1px solid var(--border);
   border-radius: 14px;
   background: var(--surface-muted);
@@ -794,7 +855,7 @@ code {
 .file-card__top {
   display: flex;
   align-items: flex-start;
-  gap: 12px;
+  gap: 10px;
 }
 
 .file-card__thumb {
@@ -802,12 +863,12 @@ code {
   flex: none;
   align-items: center;
   justify-content: center;
-  width: 72px;
-  height: 72px;
+  width: 52px;
+  height: 52px;
   padding: 0;
   overflow: hidden;
   border: 1px solid var(--border);
-  border-radius: 12px;
+  border-radius: 10px;
   background: var(--surface);
 }
 
@@ -824,60 +885,108 @@ button.file-card__thumb {
 
 .file-card__thumb--icon {
   color: var(--accent-strong);
-  font-size: 0.7rem;
+  font-size: 0.8125rem;
   font-weight: 800;
-  letter-spacing: 0.06em;
+  letter-spacing: 0.04em;
 }
 
 .file-card__info {
   display: flex;
   flex-direction: column;
   align-items: flex-start;
-  gap: 4px;
+  gap: 3px;
   min-width: 0;
+  padding-top: 2px;
 }
 
 .file-card__name {
+  display: -webkit-box;
+  overflow: hidden;
+  font-size: 1rem;
   font-weight: 650;
+  line-height: 1.3;
   overflow-wrap: anywhere;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
 }
 
 .file-card__meta {
   color: var(--text-muted);
-  font-size: 0.8rem;
+  font-size: 0.875rem;
   overflow-wrap: anywhere;
 }
 
-.file-card__notice {
-  padding: 8px 10px;
-  border-radius: 10px;
-  background: var(--warning-bg);
-  color: var(--warning-text);
-  font-size: 0.8rem;
-  line-height: 1.4;
-}
-
-.file-card__conversion {
+.file-card__badges {
   display: flex;
   flex-wrap: wrap;
-  align-items: center;
-  gap: 6px 8px;
+  gap: 4px;
+  margin-top: 2px;
 }
 
-.file-card__sizes {
-  color: var(--text-muted);
-  font-size: 0.78rem;
-}
-
-.file-card__conversion-error {
+.file-card__error {
   padding: 8px 10px;
   border: 1px solid var(--error-border);
   border-radius: 10px;
   background: var(--error-bg);
   color: var(--error-text);
-  font-size: 0.8rem;
+  font-size: 0.875rem;
   line-height: 1.4;
   overflow-wrap: anywhere;
+}
+
+.file-card__pairing-hint {
+  color: var(--text-muted);
+  font-size: 0.875rem;
+  line-height: 1.4;
+  overflow-wrap: anywhere;
+}
+
+.file-card__pairing-hint--warning {
+  color: var(--warning-text);
+  font-weight: 600;
+}
+
+.file-card__inline {
+  display: flex;
+  flex-direction: column;
+}
+
+.file-card__more {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding-top: 10px;
+  border-top: 1px dashed var(--border);
+  animation: file-card-more 0.14s ease;
+}
+
+.file-card__more-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.file-card__more-actions .button {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+@keyframes file-card-more {
+  from {
+    opacity: 0;
+    transform: translateY(-3px);
+  }
+
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .file-card__more {
+    animation: none;
+  }
 }
 
 .file-card__progress {
@@ -912,31 +1021,6 @@ button.file-card__thumb {
   .file-card__spinner {
     animation: none;
   }
-}
-
-.file-card__renamed {
-  color: var(--text-muted);
-  font-size: 0.78rem;
-  line-height: 1.4;
-  overflow-wrap: anywhere;
-}
-
-.file-card__renamed strong {
-  color: var(--text);
-}
-
-.file-card__collision {
-  display: flex;
-  flex-direction: column;
-  align-items: flex-start;
-  gap: 8px;
-  padding: 10px 12px;
-  border: 1px solid color-mix(in srgb, var(--warning-border) 70%, transparent);
-  border-radius: 10px;
-  background: var(--warning-bg);
-  color: var(--warning-text);
-  font-size: 0.8rem;
-  line-height: 1.4;
 }
 
 /* --- Renombrado (Hito 4) --- */
@@ -1061,21 +1145,26 @@ button.file-card__thumb {
 
 .file-card__actions .button {
   flex: 1 1 auto;
+  min-width: 0;
+}
+
+.file-card__actions .file-card__more-toggle {
+  flex: 0 0 auto;
 }
 
 /* --- Archivos dentro de un slot (Hito 3) --- */
 
 .slot__files {
   display: flex;
-  flex-direction: column;
-  gap: 6px;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 8px;
 }
 
-.slot__file {
+.slot__file-icons {
   display: flex;
-  align-items: flex-start;
-  gap: 8px;
-  font-size: 0.85rem;
+  flex-wrap: wrap;
+  gap: 4px;
 }
 
 .slot__file-icon {
@@ -1085,27 +1174,19 @@ button.file-card__thumb {
   border-radius: 6px;
   background: var(--surface);
   color: var(--accent-strong);
-  font-size: 0.62rem;
+  font-size: 0.6875rem;
   font-weight: 750;
   letter-spacing: 0.04em;
 }
 
-.slot__file-name {
-  overflow-wrap: anywhere;
+.slot__files-count {
+  color: var(--text-muted);
+  font-size: 0.875rem;
 }
 
 .slot__no-files {
   color: var(--text-muted);
-  font-size: 0.82rem;
-}
-
-.slot__warning {
-  padding: 8px 10px;
-  border-radius: 10px;
-  background: var(--warning-bg);
-  color: var(--warning-text);
-  font-size: 0.8rem;
-  line-height: 1.4;
+  font-size: 0.875rem;
 }
 
 .slot__manual {

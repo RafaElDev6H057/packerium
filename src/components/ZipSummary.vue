@@ -29,8 +29,7 @@ function addSuffix(fileId: string): void {
 </script>
 
 <template>
-  <section class="card zip-summary" aria-labelledby="zip-summary-title">
-    <h2 id="zip-summary-title" class="card__title">Resumen del ZIP</h2>
+  <section class="card zip-summary" aria-label="Resumen del ZIP">
     <p class="card__text">
       Revisa qué se va a empaquetar antes de generarlo. Los archivos sin asignar
       también entran si los dejas incluidos.
@@ -47,7 +46,7 @@ function addSuffix(fileId: string): void {
       </div>
     </dl>
 
-    <h3 class="workspace-heading">Archivos incluidos ({{ entries.length }})</h3>
+    <h3 class="workspace-heading">Archivos incluidos</h3>
 
     <ul v-if="entries.length" class="zip-entries">
       <li v-for="entry in entries" :key="entry.fileId" class="zip-entry">
@@ -58,9 +57,6 @@ function addSuffix(fileId: string): void {
             {{ formatFileSize(entry.size) }}
           </p>
         </div>
-        <span v-if="!entry.documentLabel" class="badge badge--pending">
-          Sin asignar
-        </span>
       </li>
     </ul>
     <p v-else class="hint">No hay archivos incluidos en el ZIP.</p>

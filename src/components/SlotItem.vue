@@ -2,11 +2,8 @@
 import { computed } from 'vue'
 
 import { isSlotReady } from '@/services/workspace'
-import { usePairingStore } from '@/stores/pairing'
 import type { DocumentDefinition } from '@/types/client'
 import type { WorkFile } from '@/types/workspace'
-
-const pairing = usePairingStore()
 
 const { document, manualCount, assignedCount, files } = defineProps<{
   document: DocumentDefinition
@@ -61,22 +58,11 @@ const countLabel = computed(() => {
   return `${assignedLabel.value} · ${manualLabel.value}`
 })
 
-const duplicateWarning = computed(() => {
-  if (document.multiple || assignedCount <= 1) {
-    return ''
-  }
-  return `Este documento espera un solo archivo y tiene ${assignedCount} asignados. Puedes continuar, pero revisa el paquete.`
-})
-
 function fileIcon(file: WorkFile): string {
   if (file.kind === 'pdf') return 'PDF'
   if (file.kind === 'xml') return 'XML'
   if (file.kind === 'image') return 'IMG'
   return 'FILE'
-}
-
-function fileDisplayName(file: WorkFile): string {
-  return pairing.displayName(file)
 }
 </script>
 
@@ -97,17 +83,22 @@ function fileDisplayName(file: WorkFile): string {
         </span>
       </div>
 
-      <ul v-if="files.length" class="slot__files">
-        <li v-for="file in files" :key="file.id" class="slot__file">
-          <span class="slot__file-icon" aria-hidden="true">{{ fileIcon(file) }}</span>
-          <span class="slot__file-name">{{ fileDisplayName(file) }}</span>
-        </li>
-      </ul>
+      <div v-if="files.length" class="slot__files">
+        <ul class="slot__file-icons" aria-label="Tipos de archivo asignados">
+          <li
+            v-for="file in files"
+            :key="file.id"
+            class="slot__file-icon"
+            aria-hidden="true"
+          >
+            {{ fileIcon(file) }}
+          </li>
+        </ul>
+        <span v-if="!document.multiple" class="slot__files-count">
+          {{ assignedLabel }}
+        </span>
+      </div>
       <p v-else class="slot__no-files">Sin archivos asignados.</p>
-
-      <p v-if="duplicateWarning" class="slot__warning">
-        {{ duplicateWarning }}
-      </p>
 
       <div v-if="document.multiple" class="slot__counter">
         <div class="slot__counter-buttons">

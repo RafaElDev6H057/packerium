@@ -1,5 +1,6 @@
 import { formatFileSize } from '@/services/workspace'
 import type { ChecklistProgress } from '@/types/checklist'
+import type { WorkFileNameOrigin } from '@/types/workspace'
 
 /**
  * Resúmenes visuales del Hito 12A.
@@ -169,7 +170,8 @@ export function buildToolChips(input: ToolChipInput): ToolChip[] {
   chips.push({
     id: 'documents',
     label: 'Documentos',
-    hint: `${input.readyDocuments} de ${input.totalDocuments}`,
+    // El progreso vive en la franja y en el panel; el chip solo abre el panel.
+    hint: null,
     badge: null,
     badgeLabel: null,
   })
@@ -268,4 +270,112 @@ export function buildZipStatusLine(
     text: 'Sin generar · Revisa el resumen.',
     tone: 'muted',
   }
+}
+
+/* --- Tarjeta de archivo compacta (Hito 12B) --- */
+
+export type FileBadgeId =
+  | 'unassigned'
+  | 'collision'
+  | 'heic'
+  | 'converted'
+  | 'auto-name'
+  | 'excluded'
+
+export type FileBadgeTone = 'pending' | 'ready' | 'warning' | 'info'
+
+export interface FileBadge {
+  id: FileBadgeId
+  /** Texto corto de una línea; el detalle vive en el Resumen del ZIP. */
+  label: string
+  tone: FileBadgeTone
+}
+
+export interface FileBadgeInput {
+  /** El archivo tiene un documento asignado. */
+  assigned: boolean
+  /** El archivo actual es un PDF generado desde una imagen. */
+  converted: boolean
+  /** El nombre final coincide con el de otro archivo del paquete. */
+  hasNameCollision: boolean
+  /** El nombre se deriva del emparejamiento (Hito 9). */
+  autoName: boolean
+  /** El nombre automático lleva sufijo `(2)`, `(3)`… */
+  autoSuffix: boolean
+  /** El archivo es HEIC/HEIF y no se previsualiza. */
+  isHeic: boolean
+  /** El archivo entra al ZIP. */
+  included: boolean
+}
+
+/**
+ * Insignias breves de la tarjeta de archivo.
+ *
+ * Solo devuelve lo que aporta información en el vistazo diario. Los textos
+ * completos de advertencias y bloqueos se muestran en el panel «Resumen del
+ * ZIP», no como párrafos dentro de la tarjeta.
+ */
+export function buildFileBadges(input: FileBadgeInput): FileBadge[] {
+  const badges: FileBadge[] = []
+
+  if (!input.assigned) {
+    badges.push({ id: 'unassigned', label: 'Sin asignar', tone: 'pending' })
+  }
+  if (input.hasNameCollision) {
+    badges.push({ id: 'collision', label: 'Nombre repetido', tone: 'warning' })
+  }
+  if (input.isHeic) {
+    badges.push({ id: 'heic', label: 'HEIC: sin vista previa', tone: 'warning' })
+  }
+  if (input.converted) {
+    badges.push({ id: 'converted', label: 'Convertido a PDF', tone: 'ready' })
+  }
+  if (input.autoName) {
+    badges.push({
+      id: 'auto-name',
+      label: input.autoSuffix ? 'Nombre automático (2)' : 'Nombre automático',
+      tone: 'info',
+    })
+  }
+  if (!input.included) {
+    badges.push({ id: 'excluded', label: 'Fuera del ZIP', tone: 'pending' })
+  }
+
+  return badges
+}
+
+export interface PairingNameNoteInput {
+  /** Hay una pareja guardada. */
+  paired: boolean
+  /** El nombre actual sigue automáticamente al archivo emparejado. */
+  isAuto: boolean
+  /** La pareja guardada apunta a un archivo que ya no sirve. */
+  invalidPairing: boolean
+  nameOrigin: WorkFileNameOrigin
+  /** Etiqueta del documento destino, por ejemplo «Órdenes de compra». */
+  targetLabel: string
+}
+
+/**
+ * Nota de una línea sobre el nombre cuando el archivo está emparejado.
+ *
+ * Devuelve `null` si no hay nada que aclarar. La acción «Usar nombre
+ * automático» vive en el bloque «Más opciones» de la tarjeta.
+ */
+export function buildPairingNameNote(
+  input: PairingNameNoteInput,
+): string | null {
+  if (input.invalidPairing) {
+    return 'La pareja guardada ya no está disponible.'
+  }
+  if (!input.paired) {
+    return null
+  }
+  if (input.isAuto) {
+    return `Nombre automático según «${input.targetLabel}».`
+  }
+  if (input.nameOrigin === 'manual') {
+    return `Nombre manual; no sigue a «${input.targetLabel}».`
+  }
+  return `Nombre restaurado; no sigue a «${input.targetLabel}».`
 }

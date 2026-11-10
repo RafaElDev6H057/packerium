@@ -12,9 +12,8 @@ const data = computed(() => cfdi.data)
   <section
     v-if="cfdi.hasSourceFile"
     class="card cfdi-panel"
-    aria-labelledby="cfdi-title"
+    aria-label="Datos del XML"
   >
-    <h2 id="cfdi-title" class="card__title">Datos del XML</h2>
     <p v-if="cfdi.sourceFileName" class="card__text">
       Archivo: <strong class="cfdi-panel__file">{{ cfdi.sourceFileName }}</strong>
     </p>

@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue'
 
+import EmptyState from '@/components/EmptyState.vue'
 import FileCard from '@/components/FileCard.vue'
 import FilePicker from '@/components/FilePicker.vue'
 import ImagePreview from '@/components/ImagePreview.vue'
@@ -8,6 +9,7 @@ import { useClientsStore } from '@/stores/clients'
 import { usePairingStore } from '@/stores/pairing'
 import { useSessionStore } from '@/stores/session'
 import { useWorkspaceStore } from '@/stores/workspace'
+import type { DocumentDefinition } from '@/types/client'
 import type { PairingCardContext } from '@/types/pairing'
 import type { WorkFile } from '@/types/workspace'
 
@@ -21,16 +23,31 @@ const documentKeys = computed(
   () => new Set(documents.value.map((document) => document.key)),
 )
 
-const assignedFiles = computed(() =>
-  workspace.files.filter(
-    (file) => file.slotKey !== null && documentKeys.value.has(file.slotKey),
-  ),
-)
-
 const pendingFiles = computed(() =>
   workspace.files.filter(
     (file) => file.slotKey === null || !documentKeys.value.has(file.slotKey),
   ),
+)
+
+interface AssignedGroup {
+  document: DocumentDefinition
+  files: WorkFile[]
+}
+
+/**
+ * Tarjetas asignadas agrupadas por documento, en el orden del perfil.
+ *
+ * Evita el encabezado genérico «Asignados» y los nombres de archivo repetidos
+ * dentro del checklist: el nombre final vive en la tarjeta y en el Resumen del
+ * ZIP.
+ */
+const assignedGroups = computed<AssignedGroup[]>(() =>
+  documents.value
+    .map((document) => ({
+      document,
+      files: workspace.files.filter((file) => file.slotKey === document.key),
+    }))
+    .filter((group) => group.files.length > 0),
 )
 
 const renameSuggestions = computed(
@@ -174,8 +191,10 @@ function dismissDuplicates(): void {
 </script>
 
 <template>
-  <section class="card" aria-labelledby="workspace-title">
-    <h2 id="workspace-title" class="card__title">Archivos de la entrega</h2>
+  <section class="card workspace" aria-labelledby="workspace-title">
+    <h2 id="workspace-title" class="card__title card__title--compact">
+      Archivos de la entrega
+    </h2>
 
     <FilePicker @files="handleFiles" />
 
@@ -200,47 +219,18 @@ function dismissDuplicates(): void {
     </div>
 
     <template v-if="workspace.hasFiles">
-      <h3 class="workspace-heading">
-        Sin asignar ({{ pendingFiles.length }})
-      </h3>
-      <p v-if="pendingFiles.length === 0" class="hint">
-        Todos los archivos tienen un documento asignado.
-      </p>
-      <div v-else class="file-list">
-        <FileCard
-          v-for="file in pendingFiles"
-          :key="file.id"
-          :file="file"
-          :documents="documents"
-          :rename-suggestions="renameSuggestions"
-          :has-name-collision="workspace.collidingFileIds.has(file.id)"
-          :is-converting="workspace.convertingFileId === file.id"
-          :conversion-busy="workspace.isConversionBusy"
-          :conversion-error="workspace.conversionErrors[file.id] ?? ''"
-          :included="file.includedInZip"
-          :display-name="displayName(file)"
-          :pairing-context="pairingContexts[file.id] ?? null"
-          @assign="handleAssign"
-          @remove="handleRemove"
-          @preview="previewFile = $event"
-          @rename="handleRename"
-          @restore-name="handleRestoreName"
-          @add-suffix="handleAddSuffix"
-          @convert="handleConvert"
-          @undo-conversion="handleUndoConversion"
-          @toggle-included="handleToggleIncluded"
-          @pair="handlePair"
-          @use-auto-name="handleUseAutoName"
-        />
-      </div>
-
-      <template v-if="assignedFiles.length">
-        <h3 class="workspace-heading">
-          Asignados ({{ assignedFiles.length }})
+      <section
+        v-if="pendingFiles.length"
+        class="file-group"
+        aria-labelledby="pending-files-title"
+      >
+        <h3 id="pending-files-title" class="workspace-heading">
+          Sin asignar
+          <span class="workspace-heading__count">{{ pendingFiles.length }}</span>
         </h3>
         <div class="file-list">
           <FileCard
-            v-for="file in assignedFiles"
+            v-for="file in pendingFiles"
             :key="file.id"
             :file="file"
             :documents="documents"
@@ -265,12 +255,53 @@ function dismissDuplicates(): void {
             @use-auto-name="handleUseAutoName"
           />
         </div>
-      </template>
+      </section>
+
+      <section
+        v-for="group in assignedGroups"
+        :key="group.document.key"
+        class="file-group"
+        :aria-labelledby="`assigned-${group.document.key}`"
+      >
+        <h3 :id="`assigned-${group.document.key}`" class="workspace-heading">
+          {{ group.document.label }}
+          <span class="workspace-heading__count">{{ group.files.length }}</span>
+        </h3>
+        <div class="file-list">
+          <FileCard
+            v-for="file in group.files"
+            :key="file.id"
+            :file="file"
+            :documents="documents"
+            :rename-suggestions="renameSuggestions"
+            :has-name-collision="workspace.collidingFileIds.has(file.id)"
+            :is-converting="workspace.convertingFileId === file.id"
+            :conversion-busy="workspace.isConversionBusy"
+            :conversion-error="workspace.conversionErrors[file.id] ?? ''"
+            :included="file.includedInZip"
+            :display-name="displayName(file)"
+            :pairing-context="pairingContexts[file.id] ?? null"
+            @assign="handleAssign"
+            @remove="handleRemove"
+            @preview="previewFile = $event"
+            @rename="handleRename"
+            @restore-name="handleRestoreName"
+            @add-suffix="handleAddSuffix"
+            @convert="handleConvert"
+            @undo-conversion="handleUndoConversion"
+            @toggle-included="handleToggleIncluded"
+            @pair="handlePair"
+            @use-auto-name="handleUseAutoName"
+          />
+        </div>
+      </section>
     </template>
 
-    <p v-else class="workspace-empty">
-      Aún no has agregado archivos.
-    </p>
+    <EmptyState
+      v-else
+      title="Agrega tus archivos para empezar"
+      text="Toca Agregar archivos o Tomar foto. Todo se queda en tu teléfono."
+    />
 
     <ImagePreview
       v-if="previewFile"
